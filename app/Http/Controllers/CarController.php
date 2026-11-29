@@ -1,0 +1,317 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Models\Booking;
+use App\Models\Car;
+use App\Models\CarRate;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class CarController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $showDisabled = filter_var($request->query('show_disabled', false), FILTER_VALIDATE_BOOLEAN);
+
+        $cars = Car::query()
+            ->when(! $showDisabled, fn ($query) => $query->where('is_disabled', false))
+            ->orderBy('make')
+            ->orderBy('model')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('cars.index', compact('cars', 'showDisabled'));
+    }
+
+    public function rates(Car $car): View
+    {
+        abort_if($car->is_disabled, 404);
+
+        $rates = $car->rates()
+            ->orderBy('destination_type')
+            ->orderBy('duration_bracket')
+            ->get();
+
+        return view('cars.rates', compact('car', 'rates'));
+    }
+
+    public function storeRate(Request $request, Car $car): RedirectResponse
+    {
+        abort_if($car->is_disabled, 404);
+
+        $validated = $request->validate([
+            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao'])],
+            'duration_bracket' => [
+                'required',
+                Rule::in(['Under 12 Hours', '12-24 Hours']),
+                Rule::unique('car_rates', 'duration_bracket')->where(
+                    fn (Builder $query) => $query
+                        ->where('car_id', $car->id)
+                        ->where('destination_type', $request->input('destination_type')),
+                ),
+            ],
+            'amount' => ['required', 'decimal:0,2', 'min:0', 'max:999999.99'],
+        ]);
+
+        DB::transaction(function () use ($car, $validated): void {
+            $rate = $car->rates()->create($validated);
+            $this->recordAudit(
+                'Created Car Rate',
+                'car_rates',
+                $rate->id,
+                sprintf(
+                    'Added a ₱%s rate for %s on %s.',
+                    number_format((float) $rate->amount, 2, '.', ','),
+                    $this->describeRateScope($rate->destination_type, $rate->duration_bracket),
+                    $this->describeCar($car),
+                ),
+            );
+        });
+
+        return redirect()->route('cars.rates', $car)->with('success', __('Rate added successfully.'));
+    }
+
+    public function updateRate(Request $request, Car $car, CarRate $rate): RedirectResponse
+    {
+        abort_if($car->is_disabled || (int) $rate->car_id !== (int) $car->id, 404);
+
+        $validated = $request->validate([
+            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao'])],
+            'duration_bracket' => [
+                'required',
+                Rule::in(['Under 12 Hours', '12-24 Hours']),
+                Rule::unique('car_rates', 'duration_bracket')
+                    ->where(fn (Builder $query) => $query
+                        ->where('car_id', $car->id)
+                        ->where('destination_type', $request->input('destination_type')))
+                    ->ignore($rate->id),
+            ],
+            'amount' => ['required', 'decimal:0,2', 'min:0', 'max:999999.99'],
+        ]);
+
+        DB::transaction(function () use ($car, $rate, $validated): void {
+            $oldDestinationType = $rate->destination_type;
+            $oldDurationBracket = $rate->duration_bracket;
+            $oldAmount = $rate->amount;
+            $rate->update($validated);
+            $this->recordAudit(
+                'Updated Car Rate',
+                'car_rates',
+                $rate->id,
+                sprintf(
+                    'Updated the rate for %s from ₱%s for %s to ₱%s for %s.',
+                    $this->describeCar($car),
+                    number_format((float) $oldAmount, 2, '.', ','),
+                    $this->describeRateScope($oldDestinationType, $oldDurationBracket),
+                    number_format((float) $rate->amount, 2, '.', ','),
+                    $this->describeRateScope($rate->destination_type, $rate->duration_bracket),
+                ),
+            );
+        });
+
+        return redirect()->route('cars.rates', $car)->with('success', __('Rate updated successfully.'));
+    }
+
+    public function create(): View
+    {
+        return view('cars.create');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'make' => ['required', 'string', 'max:255'],
+            'model' => ['required', 'string', 'max:255'],
+            'plate_number' => ['required', 'string', 'max:255', 'unique:cars,plate_number'],
+            'transmission' => ['required', 'in:Automatic,Manual'],
+            'seats' => ['required', 'integer', 'min:1'],
+        ]);
+
+        DB::transaction(function () use ($validated): void {
+            $car = Car::create([
+                ...$validated,
+                'status' => 'Available',
+                'is_disabled' => false,
+            ]);
+
+            $this->recordAudit(
+                'Created Car',
+                'cars',
+                $car->id,
+                sprintf('Created car %s.', $this->describeCar($car)),
+            );
+        });
+
+        return redirect()->route('cars.index')->with('success', __('Car added successfully.'));
+    }
+
+    public function edit(Car $car): View
+    {
+        abort_if($car->is_disabled, 404);
+
+        return view('cars.edit', compact('car'));
+    }
+
+    public function update(Request $request, Car $car): RedirectResponse
+    {
+        abort_if($car->is_disabled, 404);
+
+        $validated = $request->validate([
+            'make' => ['required', 'string', 'max:255'],
+            'model' => ['required', 'string', 'max:255'],
+            'plate_number' => ['required', 'string', 'max:255', 'unique:cars,plate_number,'.$car->id],
+            'transmission' => ['required', 'in:Automatic,Manual'],
+            'seats' => ['required', 'integer', 'min:1'],
+            'status' => ['required', Rule::in(['Available', 'Unavailable'])],
+            'unavailable_reason' => [
+                'nullable',
+                'required_if:status,Unavailable',
+                Rule::in(['Maintenance', 'Personal Use']),
+            ],
+        ]);
+
+        if ($validated['status'] === 'Available') {
+            $validated['unavailable_reason'] = null;
+        }
+
+        DB::transaction(function () use ($car, $validated): void {
+            $car = Car::query()
+                ->lockForUpdate()
+                ->findOrFail($car->id);
+            abort_if($car->is_disabled, 404);
+
+            if (
+                $validated['status'] === 'Unavailable'
+                && Booking::query()
+                    ->where('car_id', $car->id)
+                    ->whereIn('status', ['Upcoming', 'Ongoing', 'Overdue'])
+                    ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => __('A car with an active booking cannot be marked unavailable.'),
+                ]);
+            }
+
+            $changes = [];
+            $fieldLabels = [
+                'make' => 'make',
+                'model' => 'model',
+                'plate_number' => 'plate number',
+                'transmission' => 'transmission',
+                'seats' => 'number of seats',
+                'status' => 'status',
+                'unavailable_reason' => 'unavailability reason',
+            ];
+            foreach ($validated as $field => $newValue) {
+                $oldValue = $car->getAttribute($field);
+                $oldValue = $oldValue === null ? 'none' : (string) $oldValue;
+                $displayValue = $newValue === null ? 'none' : (string) $newValue;
+
+                if ($oldValue !== $displayValue) {
+                    $changes[] = sprintf(
+                        'the %s changed from "%s" to "%s"',
+                        $fieldLabels[$field],
+                        $oldValue,
+                        $displayValue,
+                    );
+                }
+            }
+
+            $car->update($validated);
+            $details = $changes === []
+                ? sprintf('Updated %s with no field changes.', $this->describeCar($car))
+                : sprintf(
+                    'Updated %s. %s.',
+                    $this->describeCar($car),
+                    ucfirst(implode('; ', $changes)),
+                );
+
+            $this->recordAudit('Updated Car', 'cars', $car->id, $details);
+        });
+
+        return redirect()->route('cars.index')->with('success', __('Car updated successfully.'));
+    }
+
+    public function destroy(Car $car): RedirectResponse
+    {
+        DB::transaction(function () use ($car): void {
+            $car = Car::query()
+                ->lockForUpdate()
+                ->findOrFail($car->id);
+
+            if (Booking::query()
+                ->where('car_id', $car->id)
+                ->whereIn('status', ['Upcoming', 'Ongoing', 'Overdue'])
+                ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'car' => __('A car with active bookings cannot be disabled.'),
+                ]);
+            }
+
+            $car->update(['is_disabled' => true]);
+            $this->recordAudit(
+                'Disabled Car',
+                'cars',
+                $car->id,
+                sprintf('Disabled car %s.', $this->describeCar($car)),
+            );
+        });
+
+        return redirect()->route('cars.index')->with('success', __('Car disabled successfully.'));
+    }
+
+    public function enable(Car $car): RedirectResponse
+    {
+        DB::transaction(function () use ($car): void {
+            $car = Car::query()
+                ->lockForUpdate()
+                ->findOrFail($car->id);
+            $car->update(['is_disabled' => false]);
+            $this->recordAudit(
+                'Enabled Car',
+                'cars',
+                $car->id,
+                sprintf('Enabled car %s.', $this->describeCar($car)),
+            );
+        });
+
+        return redirect()->route('cars.index', ['show_disabled' => 'true'])
+            ->with('success', __('Car enabled successfully.'));
+    }
+
+    private function recordAudit(string $action, string $targetTable, int $targetId, string $details): void
+    {
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'action' => $action,
+            'target_table' => $targetTable,
+            'target_id' => $targetId,
+            'details' => $details,
+        ]);
+    }
+
+    private function describeCar(Car $car): string
+    {
+        return sprintf('%s %s (Plate: %s)', $car->make, $car->model, $car->plate_number);
+    }
+
+    private function describeRateScope(string $destinationType, string $durationBracket): string
+    {
+        $duration = match ($durationBracket) {
+            'Under 12 Hours' => 'rentals under 12 hours',
+            '12-24 Hours' => 'rentals lasting 12 to 24 hours',
+            default => $durationBracket,
+        };
+
+        return sprintf('%s %s', $destinationType, $duration);
+    }
+}

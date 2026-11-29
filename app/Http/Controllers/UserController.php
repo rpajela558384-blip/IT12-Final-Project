@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class UserController extends Controller
+{
+    public function index(): View
+    {
+        $users = User::query()
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
+
+        return view('users.index', compact('users'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validateWithBag('createUser', [
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', 'unique:users,username'],
+            'role' => ['required', Rule::in(['Admin', 'Staff'])],
+        ]);
+
+        User::create([
+            ...$validated,
+            'password' => bcrypt('password123'),
+            'is_active' => true,
+        ]);
+
+        return redirect()->route('users.index')->with('success', __('User created. Default password: password123'));
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($user->id)],
+            'role' => ['required', Rule::in(['Admin', 'Staff'])],
+        ]);
+
+        DB::transaction(function () use ($user, $validated): void {
+            $user = User::query()
+                ->lockForUpdate()
+                ->findOrFail($user->id);
+
+            if ((int) $user->id === (int) Auth::id() && $user->role !== $validated['role']) {
+                throw ValidationException::withMessages([
+                    'role' => __('You cannot change your own role.'),
+                ]);
+            }
+
+            if ($user->is_active && $user->role === 'Admin' && $validated['role'] !== 'Admin') {
+                $this->ensureAnotherActiveAdminExists('role');
+            }
+
+            $user->update($validated);
+        });
+
+        return redirect()->route('users.index')->with('success', __('User updated successfully.'));
+    }
+
+    public function destroy(User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($user): void {
+            $user = User::query()
+                ->lockForUpdate()
+                ->findOrFail($user->id);
+
+            if ((int) $user->id === (int) Auth::id()) {
+                throw ValidationException::withMessages([
+                    'user' => __('You cannot deactivate your own account'),
+                ]);
+            }
+
+            if ($user->is_active && $user->role === 'Admin') {
+                $this->ensureAnotherActiveAdminExists('user');
+            }
+
+            $user->update(['is_active' => false]);
+        });
+
+        return redirect()->route('users.index')->with('success', __('User deactivated successfully.'));
+    }
+
+    public function resetPassword(User $user): RedirectResponse
+    {
+        $user->update(['password' => bcrypt('password123')]);
+
+        return redirect()->route('users.index')->with('success', __('Password reset to password123.'));
+    }
+
+    private function ensureAnotherActiveAdminExists(string $errorField): void
+    {
+        $activeAdminIds = User::query()
+            ->where('role', 'Admin')
+            ->where('is_active', true)
+            ->lockForUpdate()
+            ->pluck('id');
+
+        if ($activeAdminIds->count() <= 1) {
+            throw ValidationException::withMessages([
+                $errorField => __('The system must have at least one active Admin'),
+            ]);
+        }
+    }
+}

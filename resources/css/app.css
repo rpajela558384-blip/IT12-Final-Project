@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html.text-size-small {
+    font-size: 0.875rem;
+}
+
+html.text-size-medium {
+    font-size: 1rem;
+}
+
+html.text-size-large {
+    font-size: 1.125rem;
+}
+
+html.text-size-extra-large {
+    font-size: 1.25rem;
+}
+
+@layer base {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+        @apply border-slate-300 bg-slate-50 text-slate-800;
+    }
+
+    .dark input:not([type="checkbox"]):not([type="radio"]),
+    .dark select,
+    .dark textarea {
+        @apply border-gray-700 bg-gray-900 text-gray-300;
+    }
+
+    .dark input::placeholder,
+    .dark textarea::placeholder {
+        @apply text-slate-400;
+    }
+
+    button:not(:disabled),
+    a[class*="bg-"] {
+        @apply transition-all duration-200;
+    }
+
+    button:not(:disabled):hover,
+    a[class*="bg-"]:hover {
+        @apply -translate-y-px;
+    }
+}
