@@ -56,10 +56,10 @@
                     <div
                         x-show="selectedCarId !== @js((string) $booking->car_id)"
                         style="display: none;"
-                        class="space-y-4 rounded-md border border-amber-200 bg-amber-50 p-4"
+                        class="space-y-4 rounded-md border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"
                     >
-                        <h3 class="font-semibold text-amber-900">{{ __('Previous Car Status') }}</h3>
-                        <p class="text-sm text-amber-800">
+                        <h3 class="font-semibold text-amber-900 dark:text-amber-100">{{ __('Previous Car Status') }}</h3>
+                        <p class="text-sm text-amber-800 dark:text-amber-200">
                             {{ __('Choose the status for :car after this booking is moved.', ['car' => $booking->car->make.' '.$booking->car->model]) }}
                         </p>
                         <div>

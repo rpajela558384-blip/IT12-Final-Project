@@ -1,7 +1,7 @@
 ============================================================
 NAIRUD CAR RENTAL — SYSTEM CONTEXT DOCUMENT
 IT12 (SIA) + IT14 (Service Management) — School Project
-Last updated: [Insert Date]
+Last updated: 2026-11-30
 ============================================================
 
 ## SCOPE FRAMING (IMPORTANT)
@@ -37,7 +37,8 @@ Timeline: ~2 weeks to actually code.
 - Booking Statuses: Upcoming, Ongoing, Overdue, Finished, Cancelled, Needs Attention.
 - Auto-start: Upcoming -> Ongoing automatically at start time. Manual start allowed.
 - Car Unavailable at Start: If car is set to Unavailable at start time, booking does NOT auto-start. It gets flagged "Needs Attention" for staff to resolve (reassign car, cancel, or set car available).
-- Grace Period: 3-hour gap required between adjacent bookings on the same car.
+- Grace Period: 2-hour gap required between adjacent bookings on the same car.
+- Editing: Finished and Cancelled bookings are read-only. The Edit action is hidden, and direct edit or update requests are rejected.
 - Car Status: Manual (Available/Unavailable + reason) + Automatic (Rented/Reserved derived from bookings).
 - Car Change Prompt: Changing a booking's car forces a mandatory prompt to set the old car's manual status.
 - Finish Return: Prompts to set car status (Available/Unavailable) and prompts if late fee is waived (stores extra_charge_computed AND waiver).

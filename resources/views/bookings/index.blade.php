@@ -25,7 +25,7 @@
                     <label for="status-filter" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Status') }}</label>
                     <select id="status-filter" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="">{{ __('All') }}</option>
-                        @foreach (['Upcoming', 'Ongoing', 'Overdue', 'Finished', 'Cancelled'] as $bookingStatus)
+                        @foreach (['Upcoming', 'Ongoing', 'Overdue', 'Finished', 'Cancelled', 'Needs Attention'] as $bookingStatus)
                             <option value="{{ $bookingStatus }}" @selected(request('status') === $bookingStatus)>{{ __($bookingStatus) }}</option>
                         @endforeach
                     </select>
@@ -49,7 +49,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-slate-50 dark:bg-slate-800">
-                            @forelse ($bookings as $booking)
+                            @foreach ($bookings as $booking)
                                 <tr data-search-row data-status="{{ $booking->status }}">
                                     <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-800 dark:text-slate-100">
                                         {{ $booking->car->make }} {{ $booking->car->model }} ({{ $booking->car->plate_number }})
@@ -79,19 +79,35 @@
                                         </div>
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                                        {{ __('No bookings found.') }}
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
+                            <tr id="no-matching-bookings" style="display: none;">
+                                <td colspan="6" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                    {{ __('No bookings match the selected filters.') }}
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-            <div class="mt-6">
-                {{ $bookings->links() }}
+            <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p id="booking-pagination-summary" class="text-sm text-slate-600 dark:text-slate-300" aria-live="polite"></p>
+                <nav aria-label="{{ __('Booking pagination') }}" class="flex items-center gap-2">
+                    <button
+                        id="booking-page-previous"
+                        type="button"
+                        class="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                        {{ __('Previous') }}
+                    </button>
+                    <span id="booking-page-indicator" class="min-w-20 text-center text-sm text-slate-600 dark:text-slate-300" aria-live="polite"></span>
+                    <button
+                        id="booking-page-next"
+                        type="button"
+                        class="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                        {{ __('Next') }}
+                    </button>
+                </nav>
             </div>
         </div>
     </div>
@@ -101,24 +117,64 @@
         const statusFilter = document.querySelector('#status-filter');
         const bookingRows = document.querySelectorAll('#bookings-table tbody tr[data-search-row]');
         const clearBookingFilters = document.querySelector('#clear-booking-filters');
+        const pageSummary = document.querySelector('#booking-pagination-summary');
+        const pageIndicator = document.querySelector('#booking-page-indicator');
+        const previousPageButton = document.querySelector('#booking-page-previous');
+        const nextPageButton = document.querySelector('#booking-page-next');
+        const noMatchingBookingsRow = document.querySelector('#no-matching-bookings');
+        const rowsPerPage = 10;
+        let currentPage = 1;
 
         const filterBookingRows = () => {
             const searchText = searchInput.value.trim().toLowerCase();
             const selectedStatus = statusFilter.value;
-
-            bookingRows.forEach((row) => {
+            const matchingRows = Array.from(bookingRows).filter((row) => {
                 const matchesSearch = row.textContent.toLowerCase().includes(searchText);
                 const matchesStatus = selectedStatus === '' || row.dataset.status === selectedStatus;
 
-                row.style.display = matchesSearch && matchesStatus ? '' : 'none';
+                return matchesSearch && matchesStatus;
             });
+            const pageCount = Math.max(1, Math.ceil(matchingRows.length / rowsPerPage));
+            currentPage = Math.min(currentPage, pageCount);
+            const firstRowIndex = (currentPage - 1) * rowsPerPage;
+            const lastRowIndex = Math.min(firstRowIndex + rowsPerPage, matchingRows.length);
+
+            bookingRows.forEach((row) => {
+                row.style.display = 'none';
+            });
+            matchingRows.slice(firstRowIndex, lastRowIndex).forEach((row) => {
+                row.style.display = '';
+            });
+
+            noMatchingBookingsRow.style.display = matchingRows.length === 0 ? '' : 'none';
+            pageSummary.textContent = matchingRows.length === 0
+                ? '{{ __('No bookings match the selected filters.') }}'
+                : `{{ __('Showing') }} ${firstRowIndex + 1}–${lastRowIndex} {{ __('of') }} ${matchingRows.length} {{ __('bookings') }}`;
+            pageIndicator.textContent = `${currentPage} / ${pageCount}`;
+            previousPageButton.disabled = currentPage === 1;
+            nextPageButton.disabled = currentPage === pageCount;
         };
 
-        searchInput.addEventListener('input', filterBookingRows);
-        statusFilter.addEventListener('change', filterBookingRows);
+        searchInput.addEventListener('input', () => {
+            currentPage = 1;
+            filterBookingRows();
+        });
+        statusFilter.addEventListener('change', () => {
+            currentPage = 1;
+            filterBookingRows();
+        });
         clearBookingFilters.addEventListener('click', () => {
             searchInput.value = '';
             statusFilter.value = '';
+            currentPage = 1;
+            filterBookingRows();
+        });
+        previousPageButton.addEventListener('click', () => {
+            currentPage -= 1;
+            filterBookingRows();
+        });
+        nextPageButton.addEventListener('click', () => {
+            currentPage += 1;
             filterBookingRows();
         });
         filterBookingRows();

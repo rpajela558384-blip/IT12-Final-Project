@@ -6,8 +6,8 @@ use App\Models\Booking;
 use App\Models\Car;
 use App\Models\CarRate;
 use Carbon\Carbon;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,12 +18,13 @@ use Illuminate\View\View;
 
 class BookingController extends Controller
 {
+    private const UNEDITABLE_STATUSES = ['Finished', 'Cancelled'];
+
     public function index(): View
     {
         $bookings = Booking::with('car')
             ->orderByDesc('start_datetime')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
         return view('bookings.index', compact('bookings'));
     }
@@ -42,6 +43,7 @@ class BookingController extends Controller
 
     public function edit(Booking $booking): View
     {
+        $this->ensureBookingIsEditable($booking);
         $booking->load('car');
         $cars = Car::query()
             ->where(function (EloquentBuilder $query) use ($booking): void {
@@ -60,6 +62,8 @@ class BookingController extends Controller
 
     public function update(Request $request, Booking $booking): RedirectResponse
     {
+        $this->ensureBookingIsEditable($booking);
+
         $validated = $request->validate([
             'car_id' => [
                 'required',
@@ -100,6 +104,7 @@ class BookingController extends Controller
             $booking = Booking::query()
                 ->lockForUpdate()
                 ->findOrFail($booking->id);
+            $this->ensureBookingIsEditable($booking);
             $oldCar = Car::query()
                 ->lockForUpdate()
                 ->findOrFail($booking->car_id);
@@ -632,6 +637,13 @@ class BookingController extends Controller
         });
 
         return redirect()->route('bookings.index')->with('success', __('Booking created successfully.'));
+    }
+
+    private function ensureBookingIsEditable(Booking $booking): void
+    {
+        if (in_array($booking->status, self::UNEDITABLE_STATUSES, true)) {
+            abort(403, __('Finished or cancelled bookings cannot be edited.'));
+        }
     }
 
     private function calculateBaseRate(

@@ -22,10 +22,11 @@ class DashboardController extends Controller
         $totalCars = Car::count();
         $activeBookings = Booking::whereIn('status', ['Ongoing', 'Overdue'])->count();
         $upcomingBookings = Booking::where('status', 'Upcoming')->count();
-        $alertBookings = Booking::with('car')
+        $alerts = Booking::with('car')
             ->whereIn('status', ['Overdue', 'Needs Attention'])
             ->orderBy('start_datetime')
-            ->get();
+            ->orderBy('id')
+            ->paginate(5);
         $activeCars = Car::query()
             ->where('is_disabled', false)
             ->orderBy('make')
@@ -46,7 +47,7 @@ class DashboardController extends Controller
             'totalCars',
             'activeBookings',
             'upcomingBookings',
-            'alertBookings',
+            'alerts',
             'activeCars',
             'rentedCarIds',
             'recentActivity',

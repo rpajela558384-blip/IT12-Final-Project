@@ -91,7 +91,7 @@ class DashboardTest extends TestCase
             ->assertViewHas('totalCars', 2)
             ->assertViewHas('activeBookings', 3)
             ->assertViewHas('upcomingBookings', 1)
-            ->assertViewHas('alertBookings', fn ($alerts) => $alerts->count() === 3)
+            ->assertViewHas('alerts', fn ($alerts) => $alerts->count() === 3 && $alerts->total() === 3)
             ->assertSee('Needs Attention / Overdue Alerts')
             ->assertSee('Fleet Status')
             ->assertSee('Recent Activity')
@@ -199,5 +199,53 @@ class DashboardTest extends TestCase
             ->assertSee('Activity 6')
             ->assertDontSee('Activity 1')
             ->assertDontSee('Add Vehicle');
+    }
+
+    public function test_dashboard_paginates_alerts_five_per_page(): void
+    {
+        $user = User::factory()->create();
+        $now = now();
+        $carId = DB::table('cars')->insertGetId([
+            'make' => 'Toyota',
+            'model' => 'Vios',
+            'plate_number' => 'ALERT-PAGE',
+            'seats' => 5,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        foreach (range(1, 7) as $number) {
+            DB::table('bookings')->insert([
+                'car_id' => $carId,
+                'created_by' => $user->id,
+                'customer_name' => 'Alert Customer '.$number,
+                'customer_contact' => '555-0100',
+                'destination_type' => 'Within Davao',
+                'start_datetime' => $now->copy()->addDays($number),
+                'end_datetime' => $now->copy()->addDays($number + 1),
+                'rental_type' => 'Self-Drive',
+                'status' => 'Needs Attention',
+                'base_rate' => 100,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertViewHas('alerts', fn ($alerts) => $alerts->count() === 5 && $alerts->total() === 7)
+            ->assertSee('Alert Customer 1')
+            ->assertSee('Alert Customer 5')
+            ->assertDontSee('Alert Customer 6')
+            ->assertSee('?page=2', false);
+
+        $this->actingAs($user)
+            ->get('/dashboard?page=2')
+            ->assertOk()
+            ->assertViewHas('alerts', fn ($alerts) => $alerts->count() === 2 && $alerts->total() === 7)
+            ->assertSee('Alert Customer 6')
+            ->assertSee('Alert Customer 7')
+            ->assertDontSee('Alert Customer 1');
     }
 }

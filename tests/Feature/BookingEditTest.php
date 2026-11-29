@@ -37,8 +37,40 @@ class BookingEditTest extends TestCase
             ->assertSee('name="start_datetime"', false)
             ->assertSee('name="end_datetime"', false)
             ->assertSee('name="previous_car_status"', false)
+            ->assertSee('dark:bg-amber-950/40', false)
+            ->assertSee('dark:text-amber-100', false)
             ->assertSee('name="destination_type"', false)
             ->assertSee('Save Booking');
+    }
+
+    public function test_finished_and_cancelled_bookings_cannot_be_edited(): void
+    {
+        $user = User::factory()->create(['role' => 'Staff']);
+        $start = now()->addDays(3);
+        $end = $start->copy()->addHours(4);
+
+        foreach (['Finished', 'Cancelled'] as $status) {
+            $car = $this->createCar('LOCKED-'.$status);
+            $booking = $this->createBooking($car, $user, $start, $end, ['status' => $status]);
+
+            $this->actingAs($user)
+                ->get(route('bookings.show', $booking))
+                ->assertOk()
+                ->assertDontSee(route('bookings.edit', $booking))
+                ->assertDontSee('Edit Booking');
+
+            $this->get(route('bookings.edit', $booking))->assertForbidden();
+            $this->put(
+                route('bookings.update', $booking),
+                $this->updateData($car, $start, $end, ['customer_name' => 'Unauthorized Change']),
+            )->assertForbidden();
+
+            $this->assertDatabaseHas('bookings', [
+                'id' => $booking->id,
+                'status' => $status,
+                'customer_name' => 'Original Customer',
+            ]);
+        }
     }
 
     public function test_user_can_reassign_a_booking_and_update_the_previous_car_status(): void

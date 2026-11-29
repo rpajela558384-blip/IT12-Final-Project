@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Car;
 use App\Models\User;
@@ -153,11 +152,12 @@ class BookingCreationTest extends TestCase
             ->assertSee('value="Finished" selected', false)
             ->assertSee('id="search-input"', false)
             ->assertSee('id="status-filter"', false)
+            ->assertSee('<option value="Needs Attention"', false)
             ->assertSee("document.querySelector('#search-input')", false)
             ->assertSee("statusFilter.addEventListener('change'", false);
     }
 
-    public function test_booking_list_is_paginated_by_ten_and_keeps_navigation_links(): void
+    public function test_booking_list_paginates_all_rows_on_the_client_after_filtering(): void
     {
         $user = User::factory()->create();
         $car = $this->createCar();
@@ -170,11 +170,18 @@ class BookingCreationTest extends TestCase
         }
 
         $this->actingAs($user)
-            ->get(route('bookings.index'))
+            ->get(route('bookings.index', ['status' => 'Finished']))
             ->assertOk()
-            ->assertSee('page=2', false)
-            ->assertViewHas('bookings', fn ($bookings): bool => $bookings->count() === 10
-                && $bookings->hasMorePages());
+            ->assertSee('id="booking-page-next"', false)
+            ->assertSee('const rowsPerPage = 10;', false)
+            ->assertSee('Paged Customer 11')
+            ->assertSee('statusFilter.addEventListener(\'change\'', false)
+            ->assertViewHas('bookings', fn ($bookings): bool => $bookings->count() === 11);
+
+        $this->assertSame(11, substr_count(
+            $this->get(route('bookings.index'))->getContent(),
+            'data-search-row data-status=',
+        ));
     }
 
     public function test_booking_is_rejected_if_it_overlaps_or_is_within_two_hours_of_an_active_booking(): void

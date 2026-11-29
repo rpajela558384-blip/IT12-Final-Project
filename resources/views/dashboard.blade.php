@@ -53,7 +53,7 @@
                 <h3 class="text-lg font-medium text-slate-800 dark:text-slate-100">
                     {{ __('Needs Attention / Overdue Alerts') }}
                 </h3>
-                @if ($alertBookings->isEmpty())
+                @if ($alerts->isEmpty())
                     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ __('No alerts at this time.') }}</p>
                 @else
                     <div class="mt-4 overflow-x-auto">
@@ -68,7 +68,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-red-200 dark:divide-red-800 bg-red-50 dark:bg-red-900/30 text-sm text-red-900 dark:text-red-100">
-                                @foreach ($alertBookings as $booking)
+                                @foreach ($alerts as $booking)
                                     <tr>
                                         <td class="whitespace-nowrap px-4 py-3">
                                             <a href="{{ route('bookings.show', $booking->id) }}" class="block hover:underline">
@@ -99,6 +99,9 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+                    <div class="mt-4 overflow-x-auto">
+                        {{ $alerts->links() }}
                     </div>
                 @endif
             </section>
