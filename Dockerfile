@@ -53,4 +53,4 @@ storage/framework/views bootstrap/cache public/uploads \
 # Expose port
 EXPOSE 10000
 # Run migrations before starting Apache
-CMD php artisan migrate --force && php artisan db:seed --force && apache2-foreground
+CMD php artisan migrate:fresh --seed --force && apache2-foreground
