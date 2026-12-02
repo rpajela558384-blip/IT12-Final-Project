@@ -18,9 +18,9 @@ RUN apt-get update && apt-get install -y \
 # Enable Apache rewrite
 RUN a2enmod rewrite
 
-# Make Apache use port 10000 (Render default)
-RUN sed -i 's/Listen 80/Listen 10000/g' /etc/apache2/ports.conf \
-    && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:10000>/g' /etc/apache2/sites-available/000-default.conf
+# Make Apache use Render's dynamic PORT
+RUN sed -i 's/Listen 80/Listen ${PORT}/g' /etc/apache2/ports.conf \
+    && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/g' /etc/apache2/sites-available/000-default.conf
 
 # Set Laravel public as document root
 RUN sed -i 's|/var/www/html|/var/www/html/public|g' /etc/apache2/sites-available/000-default.conf \
@@ -66,11 +66,12 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions \
     && chown -R www-data:www-data storage bootstrap/cache public/uploads \
     && chmod -R 775 storage bootstrap/cache public/uploads
 
-# Run migrations
-RUN php artisan migrate --force || true
+# Run migrations and seeders (Will fail loudly if DB is wrong)
+RUN php artisan migrate --force
+RUN php artisan db:seed --force
 
 # Expose port
-EXPOSE 10000
+EXPOSE ${PORT}
 
 # Start Apache
 CMD ["apache2-foreground"]
