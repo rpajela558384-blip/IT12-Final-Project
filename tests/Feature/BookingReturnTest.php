@@ -20,14 +20,26 @@ class BookingReturnTest extends TestCase
         $car = $this->createCar();
         $booking = $this->createBooking($car, $user, 'Ongoing', '2026-11-29 08:00:00', '2026-11-29 11:00:00');
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->get(route('bookings.show', $booking))
-            ->assertOk()
-            ->assertSee('Finish / Return Vehicle')
+            ->assertOk();
+
+        $response->assertSee('Edit Booking')
+            ->assertSee('Cancel Booking')
+            ->assertSee('Actions')
+            ->assertSee('Finish / Return Car')
             ->assertSee('Extend Booking')
+            ->assertSee('Are you sure you want to cancel this booking?')
+            ->assertSee('Are you sure you want to extend this booking?')
+            ->assertSee('Are you sure you want to finish and return this car?')
             ->assertSee(route('bookings.finish', $booking))
             ->assertSee("x-show=\"carStatus === 'Unavailable'\"", false)
             ->assertSee("x-bind:disabled=\"carStatus !== 'Unavailable'\"", false);
+
+        $html = $response->getContent();
+        $this->assertLessThan(strpos($html, 'Cancel Booking'), strpos($html, 'Edit Booking'));
+        $this->assertLessThan(strpos($html, 'Actions'), strpos($html, 'Cancel Booking'));
+        $this->assertLessThan(strpos($html, 'Finish / Return Car'), strpos($html, 'Extend Booking'));
 
         $this->post(route('bookings.finish', $booking), [
             'car_status' => 'Unavailable',
@@ -50,7 +62,7 @@ class BookingReturnTest extends TestCase
             'action' => 'Finish Booking',
             'target_table' => 'bookings',
             'target_id' => $booking->id,
-            'details' => 'Recorded the vehicle return for Return Customer with Toyota Corolla (Plate: RETURN-001) at Nov 29, 2026 12:00 PM. A late fee of ₱100.00 was assessed. The car status was set to Unavailable for Maintenance.',
+            'details' => 'Recorded the car return for Return Customer with Toyota Corolla (Plate: RETURN-001) at Nov 29, 2026 12:00 PM. A late fee of ₱100.00 was assessed. The car status was set to Unavailable for Maintenance.',
         ]);
 
         $this->get(route('bookings.show', $booking))
@@ -59,7 +71,8 @@ class BookingReturnTest extends TestCase
             ->assertSee('PHP 100.00')
             ->assertSee('Total Charge')
             ->assertSee('PHP 1,300.00')
-            ->assertSee('Waive Fee');
+            ->assertSee('Waive Fee')
+            ->assertSee('Are you sure you want to waive this fee?');
     }
 
     public function test_waiving_a_late_fee_records_the_user_and_audit_log(): void

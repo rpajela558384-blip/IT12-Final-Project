@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>{{ __('Rental Operations Report') }}</title>
+    <title>{{ __('Booking Operations Report') }}</title>
     <style>
         @page {
             margin: 28px;
@@ -44,15 +44,15 @@
     </style>
 </head>
 <body>
-    <h1>{{ __('Rental Operations Report') }}</h1>
+    <h1>{{ __('Booking Operations Report') }}</h1>
 
     <table>
         <tbody>
             <tr>
-                <th>{{ __('Most Rented Car') }}</th>
+                <th>{{ __('Most Booked Car') }}</th>
                 <td>
-                    @if ($mostRentedCar)
-                        {{ $mostRentedCar->make }} {{ $mostRentedCar->model }} ({{ $mostRentedCar->plate_number }})
+                    @if ($mostBookedCar)
+                        {{ $mostBookedCar->make }} {{ $mostBookedCar->model }} ({{ $mostBookedCar->plate_number }})
                     @else
                         {{ __('N/A') }}
                     @endif
@@ -63,31 +63,31 @@
                 <td>{{ $averageDuration === null ? __('N/A') : number_format($averageDuration, 2).' '.__('hours') }}</td>
             </tr>
             <tr>
-                <th>{{ __('Total Rentals') }}</th>
-                <td>{{ number_format($totalRentals) }}</td>
+                <th>{{ __('Total Bookings') }}</th>
+                <td>{{ number_format($totalBookings) }}</td>
             </tr>
         </tbody>
     </table>
 
-    <h2>{{ __('Rentals by Car') }}</h2>
+    <h2>{{ __('Bookings by Car') }}</h2>
     <table>
         <thead>
             <tr>
                 <th>{{ __('Car Make/Model') }}</th>
-                <th>{{ __('Total Rentals') }}</th>
-                <th>{{ __('Total Hours Rented') }}</th>
+                <th>{{ __('Total Bookings') }}</th>
+                <th>{{ __('Total Booking Hours') }}</th>
             </tr>
         </thead>
         <tbody>
-            @forelse ($rentalsByCar as $rental)
+            @forelse ($bookingsByCar as $bookingSummary)
                 <tr>
-                    <td>{{ $rental->car->make }} {{ $rental->car->model }} ({{ $rental->car->plate_number }})</td>
-                    <td>{{ number_format($rental->total_rentals) }}</td>
-                    <td>{{ number_format($rental->total_hours_rented, 2) }}</td>
+                    <td>{{ $bookingSummary->car->make }} {{ $bookingSummary->car->model }} ({{ $bookingSummary->car->plate_number }})</td>
+                    <td>{{ number_format($bookingSummary->total_bookings) }}</td>
+                    <td>{{ number_format($bookingSummary->total_booking_hours, 2) }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="3">{{ __('No finished rentals found.') }}</td>
+                    <td colspan="3">{{ __('No finished bookings found.') }}</td>
                 </tr>
             @endforelse
         </tbody>

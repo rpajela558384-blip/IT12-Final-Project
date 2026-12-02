@@ -12,11 +12,11 @@ class CarManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_view_only_enabled_cars(): void
+    public function test_admin_can_view_enabled_and_disabled_cars_without_a_disabled_filter(): void
     {
         $admin = User::factory()->create(['role' => 'Admin']);
         $enabledCar = $this->createCar(['make' => 'Visible Make']);
-        $this->createCar([
+        $disabledCar = $this->createCar([
             'make' => 'Disabled Make',
             'plate_number' => 'DISABLED-1',
             'is_disabled' => true,
@@ -26,10 +26,12 @@ class CarManagementTest extends TestCase
 
         $response->assertOk()
             ->assertSee($enabledCar->make)
-            ->assertDontSee('Disabled Make')
+            ->assertSee($disabledCar->make)
+            ->assertSee($disabledCar->plate_number)
             ->assertSee('Add New Car')
             ->assertSee(route('cars.create'))
-            ->assertSee('Show Disabled Cars')
+            ->assertDontSee('Show Disabled Cars')
+            ->assertDontSee('Hide Disabled Cars')
             ->assertSee('Manage Rates')
             ->assertSee(route('cars.rates', $enabledCar))
             ->assertSee('bg-indigo-600')
@@ -58,6 +60,34 @@ class CarManagementTest extends TestCase
             ->assertSee('Car Status')
             ->assertSee('Unavailable Reason')
             ->assertSee('bg-indigo-600');
+    }
+
+    public function test_car_list_orders_enabled_first_then_available_status_first(): void
+    {
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $enabledUnavailable = $this->createCar([
+            'plate_number' => 'ENABLED-UNAVAILABLE',
+            'status' => 'Unavailable',
+        ]);
+        $disabledAvailable = $this->createCar([
+            'plate_number' => 'DISABLED-AVAILABLE',
+            'is_disabled' => true,
+        ]);
+        $enabledAvailable = $this->createCar(['plate_number' => 'ENABLED-AVAILABLE']);
+        $disabledUnavailable = $this->createCar([
+            'plate_number' => 'DISABLED-UNAVAILABLE',
+            'is_disabled' => true,
+            'status' => 'Unavailable',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('cars.index'))
+            ->assertViewHas('cars', fn ($cars): bool => $cars->pluck('id')->all() === [
+                $enabledAvailable->id,
+                $enabledUnavailable->id,
+                $disabledAvailable->id,
+                $disabledUnavailable->id,
+            ]);
     }
 
     public function test_admin_can_add_a_car_with_available_status(): void
@@ -187,7 +217,7 @@ class CarManagementTest extends TestCase
         $this->assertDatabaseCount('cars', 1);
     }
 
-    public function test_admin_can_show_and_enable_disabled_cars(): void
+    public function test_admin_can_list_and_enable_disabled_cars_without_a_filter_toggle(): void
     {
         $admin = User::factory()->create(['role' => 'Admin']);
         $disabledCar = $this->createCar([
@@ -196,15 +226,16 @@ class CarManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('cars.index', ['show_disabled' => 'true']))
+            ->get(route('cars.index'))
             ->assertOk()
             ->assertSee($disabledCar->plate_number)
-            ->assertSee('Hide Disabled Cars')
+            ->assertDontSee('Show Disabled Cars')
+            ->assertDontSee('Hide Disabled Cars')
             ->assertSee('Enable')
             ->assertSee(route('cars.enable', $disabledCar));
 
         $this->patch(route('cars.enable', $disabledCar))
-            ->assertRedirect(route('cars.index', ['show_disabled' => 'true']))
+            ->assertRedirect(route('cars.index'))
             ->assertSessionHas('success', 'Car enabled successfully.');
 
         $this->assertDatabaseHas('cars', [

@@ -74,6 +74,29 @@ class UserManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_reactivate_an_inactive_user(): void
+    {
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $user = User::factory()->create([
+            'username' => 'reactivate-user',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('Activate')
+            ->assertDontSee('Deactivate');
+
+        $this->patch(route('users.activate', $user))
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'is_active' => true,
+        ]);
+    }
+
     public function test_admin_cannot_deactivate_their_own_account(): void
     {
         $admin = User::factory()->create(['role' => 'Admin']);

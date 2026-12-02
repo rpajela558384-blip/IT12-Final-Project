@@ -92,6 +92,19 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('success', __('User deactivated successfully.'));
     }
 
+    public function activate(User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($user): void {
+            $user = User::query()
+                ->lockForUpdate()
+                ->findOrFail($user->id);
+
+            $user->update(['is_active' => true]);
+        });
+
+        return redirect()->route('users.index')->with('success', __('User activated successfully.'));
+    }
+
     public function resetPassword(User $user): RedirectResponse
     {
         $user->update(['password' => bcrypt('password123')]);

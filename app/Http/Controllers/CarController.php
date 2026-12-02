@@ -17,18 +17,17 @@ use Illuminate\View\View;
 
 class CarController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): View
     {
-        $showDisabled = filter_var($request->query('show_disabled', false), FILTER_VALIDATE_BOOLEAN);
-
         $cars = Car::query()
-            ->when(! $showDisabled, fn ($query) => $query->where('is_disabled', false))
+            ->orderBy('is_disabled')
+            ->orderByRaw("CASE status WHEN 'Available' THEN 0 WHEN 'Unavailable' THEN 1 ELSE 2 END")
             ->orderBy('make')
             ->orderBy('model')
             ->paginate(10)
             ->withQueryString();
 
-        return view('cars.index', compact('cars', 'showDisabled'));
+        return view('cars.index', compact('cars'));
     }
 
     public function rates(Car $car): View
@@ -284,8 +283,7 @@ class CarController extends Controller
             );
         });
 
-        return redirect()->route('cars.index', ['show_disabled' => 'true'])
-            ->with('success', __('Car enabled successfully.'));
+        return redirect()->route('cars.index')->with('success', __('Car enabled successfully.'));
     }
 
     private function recordAudit(string $action, string $targetTable, int $targetId, string $details): void
@@ -307,8 +305,8 @@ class CarController extends Controller
     private function describeRateScope(string $destinationType, string $durationBracket): string
     {
         $duration = match ($durationBracket) {
-            'Under 12 Hours' => 'rentals under 12 hours',
-            '12-24 Hours' => 'rentals lasting 12 to 24 hours',
+            'Under 12 Hours' => 'bookings under 12 hours',
+            '12-24 Hours' => 'bookings lasting 12 to 24 hours',
             default => $durationBracket,
         };
 

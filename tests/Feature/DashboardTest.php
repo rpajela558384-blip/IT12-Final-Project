@@ -122,7 +122,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('New Booking')
             ->assertSee(route('bookings.create'))
-            ->assertSee('Add Vehicle')
+            ->assertSee('Add Car')
             ->assertSee(route('cars.create'))
             ->assertDontSee('Manage Cars')
             ->assertSee(route('bookings.index', ['status' => 'Ongoing']))
@@ -194,11 +194,11 @@ class DashboardTest extends TestCase
             ->assertSee('PLATE-UNAVAILABLE')
             ->assertDontSee('PLATE-DISABLED')
             ->assertSee('Available')
-            ->assertSee('Rented')
+            ->assertSee('Booked')
             ->assertSee('Unavailable')
             ->assertSee('Activity 6')
             ->assertDontSee('Activity 1')
-            ->assertDontSee('Add Vehicle');
+            ->assertDontSee('Add Car');
     }
 
     public function test_dashboard_paginates_alerts_five_per_page(): void

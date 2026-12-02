@@ -16,11 +16,11 @@ class ReportTest extends TestCase
     public function test_report_summarizes_only_finished_bookings(): void
     {
         $user = User::factory()->create();
-        $mostRentedCar = $this->createCar('Toyota', 'Corolla', 'REPORT-001');
+        $mostBookedCar = $this->createCar('Toyota', 'Corolla', 'REPORT-001');
         $otherCar = $this->createCar('Honda', 'Civic', 'REPORT-002');
 
-        $this->createBooking($mostRentedCar, $user, 'Finished', '2026-11-27 08:00:00', '2026-11-27 10:00:00');
-        $this->createBooking($mostRentedCar, $user, 'Finished', '2026-11-28 08:00:00', '2026-11-28 12:00:00');
+        $this->createBooking($mostBookedCar, $user, 'Finished', '2026-11-27 08:00:00', '2026-11-27 10:00:00');
+        $this->createBooking($mostBookedCar, $user, 'Finished', '2026-11-28 08:00:00', '2026-11-28 12:00:00');
         $this->createBooking($otherCar, $user, 'Finished', '2026-11-29 08:00:00', '2026-11-29 11:00:00');
         $this->createBooking($otherCar, $user, 'Upcoming', '2026-11-30 08:00:00', '2026-11-30 18:00:00');
 
@@ -29,18 +29,19 @@ class ReportTest extends TestCase
             ->assertOk()
             ->assertSee('Toyota Corolla')
             ->assertSee('3.00 hours')
-            ->assertSee('Total Rentals')
+            ->assertSee('Total Bookings')
+            ->assertSee('Bookings per Car')
             ->assertSee('6.00')
             ->assertSee('Export to PDF')
             ->assertSee(route('reports.pdf'))
             ->assertSee('https://cdn.jsdelivr.net/npm/chart.js')
-            ->assertSee('id="rentals-per-car-chart"', false)
-            ->assertViewHas('mostRentedCar', fn ($car): bool => $car?->is($mostRentedCar) ?? false)
+            ->assertSee('id="bookings-per-car-chart"', false)
+            ->assertViewHas('mostBookedCar', fn ($car): bool => $car?->is($mostBookedCar) ?? false)
             ->assertViewHas('averageDuration', 3.0)
-            ->assertViewHas('totalRentals', 3)
-            ->assertViewHas('rentalsByCar', fn ($rentals): bool => $rentals->count() === 2
-                && $rentals->first()->total_rentals === 2
-                && $rentals->first()->total_hours_rented === 6.0);
+            ->assertViewHas('totalBookings', 3)
+            ->assertViewHas('bookingsByCar', fn ($bookings): bool => $bookings->count() === 2
+                && $bookings->first()->total_bookings === 2
+                && $bookings->first()->total_booking_hours === 6.0);
     }
 
     public function test_report_handles_no_finished_bookings(): void
@@ -51,10 +52,10 @@ class ReportTest extends TestCase
             ->get(route('reports.index'))
             ->assertOk()
             ->assertSee('N/A')
-            ->assertSee('No finished rentals found.')
+            ->assertSee('No finished bookings found.')
             ->assertViewHas('averageDuration', null)
-            ->assertViewHas('totalRentals', 0)
-            ->assertViewHas('rentalsByCar', fn ($rentals): bool => $rentals->isEmpty());
+            ->assertViewHas('totalBookings', 0)
+            ->assertViewHas('bookingsByCar', fn ($bookings): bool => $bookings->isEmpty());
     }
 
     public function test_report_requires_authentication(): void

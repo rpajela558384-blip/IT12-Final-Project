@@ -18,7 +18,7 @@
                     </a>
                     @if (Auth::user()->role === 'Admin')
                         <a href="{{ route('cars.create') }}" class="inline-flex items-center rounded-md bg-indigo-600 px-5 py-3 font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                            {{ __('Add Vehicle') }}
+                            {{ __('Add Car') }}
                         </a>
                     @endif
                 </div>
@@ -109,16 +109,16 @@
             <section class="mt-8 rounded-lg bg-slate-50 dark:bg-slate-800 p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-lg font-medium text-slate-800 dark:text-slate-100">{{ __('Fleet Status') }}</h3>
-                    <span class="text-sm text-slate-500 dark:text-slate-400">{{ trans_choice(':count active vehicle|:count active vehicles', $activeCars->count(), ['count' => $activeCars->count()]) }}</span>
+                    <span class="text-sm text-slate-500 dark:text-slate-400">{{ trans_choice(':count active car|:count active cars', $activeCars->count(), ['count' => $activeCars->count()]) }}</span>
                 </div>
                 @if ($activeCars->isEmpty())
-                    <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('No active vehicles found.') }}</p>
+                    <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('No active cars found.') }}</p>
                 @else
                     <div class="mt-4 overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                             <thead class="bg-slate-100 dark:bg-slate-700 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 <tr>
-                                    <th class="px-4 py-3">{{ __('Vehicle') }}</th>
+                                    <th class="px-4 py-3">{{ __('Car') }}</th>
                                     <th class="px-4 py-3">{{ __('Plate Number') }}</th>
                                     <th class="px-4 py-3">{{ __('Status') }}</th>
                                 </tr>
@@ -128,10 +128,10 @@
                                     @php
                                         $fleetStatus = $car->status === 'Unavailable'
                                             ? 'Unavailable'
-                                            : ($rentedCarIds->contains($car->id) ? 'Rented' : 'Available');
+                                            : ($rentedCarIds->contains($car->id) ? 'Booked' : 'Available');
                                         $fleetStatusClasses = match ($fleetStatus) {
                                             'Available' => 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200',
-                                            'Rented' => 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200',
+                                            'Booked' => 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200',
                                             'Unavailable' => 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200',
                                         };
                                     @endphp

@@ -85,7 +85,7 @@
                     </div>
 
                     <div>
-                        <x-input-label for="rental_type" :value="__('Rental Type')" />
+                        <x-input-label for="rental_type" :value="__('Booking Type')" />
                         <select id="rental_type" name="rental_type" x-model="rentalType" class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
                             <option value="Self-Drive" @selected(old('rental_type', 'Self-Drive') === 'Self-Drive')>{{ __('Self-Drive') }}</option>
                             <option value="With Driver" @selected(old('rental_type') === 'With Driver')>{{ __('With Driver') }}</option>

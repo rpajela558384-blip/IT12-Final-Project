@@ -22,16 +22,6 @@
             @endif
 
             <div class="mb-6 flex flex-wrap justify-between gap-3">
-                @if ($showDisabled)
-                    <a href="{{ route('cars.index') }}" class="inline-flex items-center rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                        {{ __('Hide Disabled Cars') }}
-                    </a>
-                @else
-                    <a href="{{ route('cars.index', ['show_disabled' => 'true']) }}" class="inline-flex items-center rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                        {{ __('Show Disabled Cars') }}
-                    </a>
-                @endif
-
                 <a href="{{ route('cars.create') }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                     {{ __('Add New Car') }}
                 </a>

@@ -2,11 +2,19 @@
     <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
             <h2 class="font-semibold text-xl text-slate-700 dark:text-slate-100 leading-tight">{{ __('Booking Details') }}</h2>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 @if (! in_array($booking->status, ['Finished', 'Cancelled'], true))
                     <a href="{{ route('bookings.edit', $booking->id) }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                         {{ __('Edit Booking') }}
                     </a>
+                @endif
+                @if (in_array($booking->status, ['Upcoming', 'Ongoing', 'Overdue', 'Needs Attention'], true))
+                    <form method="POST" action="{{ route('bookings.cancel', $booking) }}" onsubmit="return confirm('{{ __('Are you sure you want to cancel this booking?') }}')">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                            {{ __('Cancel Booking') }}
+                        </button>
+                    </form>
                 @endif
                 <a href="{{ route('bookings.index') }}" class="inline-flex items-center rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                     {{ __('Back to Bookings') }}
@@ -77,7 +85,7 @@
                     @endif
 
                     <div>
-                        <dt class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ __('Rental Type') }}</dt>
+                        <dt class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ __('Booking Type') }}</dt>
                         <dd class="mt-1 text-sm text-slate-800 dark:text-slate-100">{{ $booking->rental_type }}</dd>
                     </div>
 
@@ -114,103 +122,6 @@
                 </dl>
             </section>
 
-            @if (in_array($booking->status, ['Upcoming', 'Needs Attention'], true))
-                <section class="mt-6 flex flex-wrap gap-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-6 shadow-sm">
-                    @if ($booking->status === 'Upcoming')
-                        <form method="POST" action="{{ route('bookings.start', $booking) }}">
-                            @csrf
-                            <button type="submit" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                                {{ __('Start Rental') }}
-                            </button>
-                        </form>
-                    @endif
-
-                    <form method="POST" action="{{ route('bookings.cancel', $booking) }}" onsubmit="return confirm('{{ __('Cancel this booking?') }}')">
-                        @csrf
-                        <button type="submit" class="inline-flex items-center rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                            {{ __('Cancel Booking') }}
-                        </button>
-                    </form>
-                </section>
-            @endif
-
-            @if (in_array($booking->status, ['Ongoing', 'Overdue'], true))
-                <details class="mt-6 rounded-lg bg-slate-50 dark:bg-slate-800 p-6 shadow-sm" @if ($errors->has('new_end_datetime')) open @endif>
-                    <summary class="inline-flex cursor-pointer items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">
-                        {{ __('Extend Booking') }}
-                    </summary>
-                    <form method="POST" action="{{ route('bookings.extend', $booking) }}" class="mt-5 space-y-4">
-                        @csrf
-                        <div>
-                            <label for="new_end_datetime" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                                {{ __('New End Date and Time') }}
-                            </label>
-                            <input
-                                id="new_end_datetime"
-                                name="new_end_datetime"
-                                type="datetime-local"
-                                min="{{ \Carbon\Carbon::parse($booking->end_datetime)->format('Y-m-d\TH:i') }}"
-                                value="{{ old('new_end_datetime') }}"
-                                required
-                                class="w-full max-w-md rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                            >
-                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Longer rentals repeat the 12–24-hour rate for each full day, then charge the matching rate for any remaining time.') }}</p>
-                        </div>
-                        <button type="submit" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                            {{ __('Save Extension') }}
-                        </button>
-                    </form>
-                </details>
-            @endif
-
-            @if (in_array($booking->status, ['Ongoing', 'Overdue'], true))
-                <section class="mt-6 rounded-lg bg-slate-50 dark:bg-slate-800 p-6 shadow-sm sm:p-8">
-                    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Finish / Return Vehicle') }}</h3>
-                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                        {{ __('The actual return time is recorded automatically when you submit this form.') }}
-                    </p>
-
-                    <form method="POST" action="{{ route('bookings.finish', $booking) }}" class="mt-6 space-y-4" x-data="{ carStatus: @js(old('car_status', '')) }">
-                        @csrf
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label for="actual_return_datetime" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                                    {{ __('Actual Return Time') }}
-                                </label>
-                                <input id="actual_return_datetime" type="datetime-local" value="{{ now()->format('Y-m-d\TH:i') }}" readonly class="w-full rounded-md border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-sm">
-                            </div>
-
-                            <div>
-                                <label for="car_status" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                                    {{ __('Car Status After Return') }}
-                                </label>
-                                <select id="car_status" name="car_status" x-model="carStatus" required class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    <option value="">{{ __('Select status') }}</option>
-                                    <option value="Available">{{ __('Available') }}</option>
-                                    <option value="Unavailable">{{ __('Unavailable') }}</option>
-                                </select>
-                            </div>
-
-                            <div x-show="carStatus === 'Unavailable'" style="display: none;">
-                                <label for="unavailable_reason" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                                    {{ __('Unavailable Reason') }}
-                                </label>
-                                <select id="unavailable_reason" name="unavailable_reason" x-bind:disabled="carStatus !== 'Unavailable'" x-bind:required="carStatus === 'Unavailable'" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    <option value="">{{ __('Select reason if unavailable') }}</option>
-                                    <option value="Maintenance" @selected(old('unavailable_reason') === 'Maintenance')>{{ __('Maintenance') }}</option>
-                                    <option value="Personal Use" @selected(old('unavailable_reason') === 'Personal Use')>{{ __('Personal Use') }}</option>
-                                </select>
-                                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Required when the car is unavailable.') }}</p>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                            {{ __('Confirm Vehicle Return') }}
-                        </button>
-                    </form>
-                </section>
-            @endif
-
             @if (in_array($booking->status, ['Overdue', 'Finished'], true) && $booking->extra_charge_computed !== null)
                 <section class="mt-6 rounded-lg border border-red-200 bg-red-50 dark:bg-red-900/30 p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-red-900 dark:text-red-100">{{ __('Late Fee') }}</h3>
@@ -223,14 +134,109 @@
 
                     @if ($booking->is_waived)
                         <p class="mt-3 font-semibold text-green-700 dark:text-green-200">{{ __('This fee has been waived.') }}</p>
-                    @elseif ((float) $booking->extra_charge_computed > 0)
-                        <form method="POST" action="{{ route('bookings.waive', $booking) }}" class="mt-4">
-                            @csrf
-                            <button type="submit" class="inline-flex items-center rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                                {{ __('Waive Fee') }}
-                            </button>
-                        </form>
                     @endif
+                </section>
+            @endif
+
+            @if (
+                in_array($booking->status, ['Upcoming', 'Ongoing', 'Overdue'], true)
+                || (in_array($booking->status, ['Overdue', 'Finished'], true) && ! $booking->is_waived && (float) ($booking->extra_charge_computed ?? 0) > 0)
+            )
+                <section class="mt-6 rounded-lg bg-slate-50 p-6 shadow-sm dark:bg-slate-800 sm:p-8">
+                    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Actions') }}</h3>
+                    <div class="mt-5 space-y-5">
+                        @if ($booking->status === 'Upcoming')
+                            <form method="POST" action="{{ route('bookings.start', $booking) }}" onsubmit="return confirm('{{ __('Are you sure you want to start this booking?') }}')">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                    {{ __('Start Booking') }}
+                                </button>
+                            </form>
+                        @endif
+
+                        @if (in_array($booking->status, ['Ongoing', 'Overdue'], true))
+                            <div class="rounded-md border border-slate-300 p-5 dark:border-slate-600">
+                                <h4 class="text-base font-semibold text-slate-800 dark:text-slate-100">{{ __('Extend Booking') }}</h4>
+                                <form method="POST" action="{{ route('bookings.extend', $booking) }}" class="mt-4 space-y-4" onsubmit="return confirm('{{ __('Are you sure you want to extend this booking?') }}')">
+                                    @csrf
+                                    <div>
+                                        <label for="new_end_datetime" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                                            {{ __('New End Date and Time') }}
+                                        </label>
+                                        <input
+                                            id="new_end_datetime"
+                                            name="new_end_datetime"
+                                            type="datetime-local"
+                                            min="{{ \Carbon\Carbon::parse($booking->end_datetime)->format('Y-m-d\TH:i') }}"
+                                            value="{{ old('new_end_datetime') }}"
+                                            required
+                                            class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                        >
+                                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Longer bookings repeat the 12–24-hour rate for each full day, then charge the matching rate for any remaining time.') }}</p>
+                                    </div>
+                                    <button type="submit" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                        {{ __('Save Extension') }}
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
+
+                        @if (in_array($booking->status, ['Ongoing', 'Overdue'], true))
+                            <div class="rounded-md border border-slate-300 p-5 dark:border-slate-600">
+                                <h4 class="text-base font-semibold text-slate-800 dark:text-slate-100">{{ __('Finish / Return Car') }}</h4>
+                                <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                                    {{ __('The actual return time is recorded automatically when you submit this form.') }}
+                                </p>
+                                <form method="POST" action="{{ route('bookings.finish', $booking) }}" class="mt-4 space-y-4" x-data="{ carStatus: @js(old('car_status', '')) }" onsubmit="return confirm('{{ __('Are you sure you want to finish and return this car?') }}')">
+                                    @csrf
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label for="actual_return_datetime" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                                                {{ __('Actual Return Time') }}
+                                            </label>
+                                            <input id="actual_return_datetime" type="datetime-local" value="{{ now()->format('Y-m-d\TH:i') }}" readonly class="w-full rounded-md border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-sm">
+                                        </div>
+
+                                        <div>
+                                            <label for="car_status" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                                                {{ __('Car Status After Return') }}
+                                            </label>
+                                            <select id="car_status" name="car_status" x-model="carStatus" required class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                <option value="">{{ __('Select status') }}</option>
+                                                <option value="Available">{{ __('Available') }}</option>
+                                                <option value="Unavailable">{{ __('Unavailable') }}</option>
+                                            </select>
+                                        </div>
+
+                                        <div x-show="carStatus === 'Unavailable'" style="display: none;">
+                                            <label for="unavailable_reason" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                                                {{ __('Unavailable Reason') }}
+                                            </label>
+                                            <select id="unavailable_reason" name="unavailable_reason" x-bind:disabled="carStatus !== 'Unavailable'" x-bind:required="carStatus === 'Unavailable'" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                <option value="">{{ __('Select reason if unavailable') }}</option>
+                                                <option value="Maintenance" @selected(old('unavailable_reason') === 'Maintenance')>{{ __('Maintenance') }}</option>
+                                                <option value="Personal Use" @selected(old('unavailable_reason') === 'Personal Use')>{{ __('Personal Use') }}</option>
+                                            </select>
+                                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Required when the car is unavailable.') }}</p>
+                                        </div>
+                                    </div>
+
+                                    <button type="submit" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                        {{ __('Confirm Car Return') }}
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
+
+                        @if (in_array($booking->status, ['Overdue', 'Finished'], true) && ! $booking->is_waived && (float) ($booking->extra_charge_computed ?? 0) > 0)
+                            <form method="POST" action="{{ route('bookings.waive', $booking) }}" onsubmit="return confirm('{{ __('Are you sure you want to waive this fee?') }}')">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                    {{ __('Waive Fee') }}
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 </section>
             @endif
         </div>

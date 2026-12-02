@@ -39,7 +39,7 @@ class BookingCreationTest extends TestCase
             ->assertSee('Destination Type')
             ->assertSee('Start Date and Time')
             ->assertSee('End Date and Time')
-            ->assertSee('Rental Type')
+            ->assertSee('Booking Type')
             ->assertSee('Driver Name')
             ->assertSee('name="custom_rate"', false)
             ->assertSee('Submit')
@@ -120,7 +120,7 @@ class BookingCreationTest extends TestCase
             ->assertSee('Upcoming')
             ->assertSee('PHP 0.00')
             ->assertSee('PHP 2,750.00')
-            ->assertSee('Start Rental')
+            ->assertSee('Start Booking')
             ->assertSee('Cancel Booking')
             ->assertSee('Total Charge');
     }
@@ -155,6 +155,31 @@ class BookingCreationTest extends TestCase
             ->assertSee('<option value="Needs Attention"', false)
             ->assertSee("document.querySelector('#search-input')", false)
             ->assertSee("statusFilter.addEventListener('change'", false);
+    }
+
+    public function test_booking_list_uses_the_requested_status_priority(): void
+    {
+        $user = User::factory()->create();
+        $car = $this->createCar();
+        $statuses = ['Cancelled', 'Upcoming', 'Overdue', 'Finished', 'Needs Attention', 'Ongoing'];
+
+        foreach ($statuses as $index => $status) {
+            $start = now()->addDays($index + 1);
+            $this->createBooking($car, $user, $start, $start->copy()->addHour(), [
+                'status' => $status,
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('bookings.index'))
+            ->assertViewHas('bookings', fn ($bookings): bool => $bookings->pluck('status')->all() === [
+                'Needs Attention',
+                'Overdue',
+                'Ongoing',
+                'Upcoming',
+                'Finished',
+                'Cancelled',
+            ]);
     }
 
     public function test_booking_list_paginates_all_rows_on_the_client_after_filtering(): void
@@ -316,7 +341,7 @@ class BookingCreationTest extends TestCase
 
         $response->assertSessionHasErrors('destination_type');
         $this->assertSame(
-            'No rate configured for this vehicle.',
+            'No rate configured for this car.',
             session('errors')->getBag('default')->first('destination_type'),
         );
 

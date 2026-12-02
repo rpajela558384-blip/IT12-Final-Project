@@ -23,6 +23,15 @@ class BookingController extends Controller
     public function index(): View
     {
         $bookings = Booking::with('car')
+            ->orderByRaw("CASE status
+                WHEN 'Needs Attention' THEN 0
+                WHEN 'Overdue' THEN 1
+                WHEN 'Ongoing' THEN 2
+                WHEN 'Upcoming' THEN 3
+                WHEN 'Finished' THEN 4
+                WHEN 'Cancelled' THEN 5
+                ELSE 6
+            END")
             ->orderByDesc('start_datetime')
             ->get();
 
@@ -213,7 +222,7 @@ class BookingController extends Controller
             }
             if (! $start->equalTo($oldStart) || ! $end->equalTo($oldEnd)) {
                 $changes[] = sprintf(
-                    'the rental period changed from %s to %s, ending at %s',
+                    'the booking period changed from %s to %s, ending at %s',
                     $oldStart->format('M j, Y g:i A'),
                     $start->format('M j, Y g:i A'),
                     $end->format('M j, Y g:i A'),
@@ -229,7 +238,7 @@ class BookingController extends Controller
                 $changes[] = 'the destination details were updated';
             }
             if ($oldRentalType !== $validated['rental_type']) {
-                $changes[] = sprintf('the rental type changed to %s', $validated['rental_type']);
+                $changes[] = sprintf('the booking type changed to %s', $validated['rental_type']);
             }
             if ($oldBaseRate !== (float) $baseRate) {
                 $changes[] = sprintf(
@@ -274,13 +283,25 @@ class BookingController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($booking->car_id);
 
+            $carInUse = Booking::query()
+                ->where('car_id', $car->id)
+                ->whereIn('status', ['Ongoing', 'Overdue'])
+                ->where('id', '!=', $booking->id)
+                ->exists();
+
+            if ($carInUse) {
+                throw ValidationException::withMessages([
+                    'booking' => __('Cannot start this booking because the car is currently in use by another booking.'),
+                ]);
+            }
+
             if ($car->status === 'Unavailable') {
                 $booking->update(['status' => 'Needs Attention']);
                 $this->recordBookingAudit(
                     $booking,
-                    'Start Rental Blocked',
+                    'Start Booking Blocked',
                     sprintf(
-                        'Could not start the rental for %s because %s is unavailable; booking #%d was marked Needs Attention.',
+                        'Could not start the booking for %s because %s is unavailable; booking #%d was marked Needs Attention.',
                         $booking->customer_name,
                         $this->describeCar($car),
                         $booking->id,
@@ -299,9 +320,9 @@ class BookingController extends Controller
             $booking->update(['status' => 'Ongoing']);
             $this->recordBookingAudit(
                 $booking,
-                'Start Rental',
+                'Start Booking',
                 sprintf(
-                    'Started the rental for %s with %s; booking #%d is now Ongoing.',
+                    'Started the booking for %s with %s; booking #%d is now Ongoing.',
                     $booking->customer_name,
                     $this->describeCar($car),
                     $booking->id,
@@ -317,7 +338,7 @@ class BookingController extends Controller
             ]);
         }
 
-        return redirect()->route('bookings.show', $booking)->with('success', __('Rental started successfully.'));
+        return redirect()->route('bookings.show', $booking)->with('success', __('Booking started successfully.'));
     }
 
     public function cancel(Request $request, Booking $booking): RedirectResponse
@@ -327,9 +348,9 @@ class BookingController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($booking->id);
 
-            if (! in_array($booking->status, ['Upcoming', 'Needs Attention'], true)) {
+            if (! in_array($booking->status, ['Upcoming', 'Ongoing', 'Overdue', 'Needs Attention'], true)) {
                 throw ValidationException::withMessages([
-                    'booking' => __('Only upcoming or needs-attention bookings can be cancelled.'),
+                    'booking' => __('Only upcoming, ongoing, overdue, or needs-attention bookings can be cancelled.'),
                 ]);
             }
 
@@ -498,7 +519,7 @@ class BookingController extends Controller
                 $booking,
                 'Finish Booking',
                 sprintf(
-                    'Recorded the vehicle return for %s with %s at %s. %s The car status was set to %s%s.',
+                    'Recorded the car return for %s with %s at %s. %s The car status was set to %s%s.',
                     $booking->customer_name,
                     $this->describeCar($car),
                     $actualReturn->format('M j, Y g:i A'),
@@ -516,7 +537,7 @@ class BookingController extends Controller
             );
         });
 
-        return redirect()->route('bookings.show', $booking)->with('success', __('Vehicle return recorded successfully.'));
+        return redirect()->route('bookings.show', $booking)->with('success', __('Car return recorded successfully.'));
     }
 
     public function waive(Request $request, Booking $booking): RedirectResponse
@@ -681,7 +702,7 @@ class BookingController extends Controller
 
         if ($rate === null) {
             throw ValidationException::withMessages([
-                $errorField => __('No rate configured for this vehicle.'),
+                $errorField => __('No rate configured for this car.'),
             ]);
         }
 

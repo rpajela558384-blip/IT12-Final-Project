@@ -16,9 +16,16 @@ class BookingLifecycleTest extends TestCase
 
     public function test_upcoming_booking_can_be_started_and_audited(): void
     {
+        $this->travelTo(Carbon::parse('2026-11-29 12:00:00'));
         $user = User::factory()->create();
         $car = $this->createCar();
         $booking = $this->createBooking($car, $user, 'Upcoming');
+
+        $this->actingAs($user)
+            ->get(route('bookings.show', $booking))
+            ->assertOk()
+            ->assertSee('Are you sure you want to start this booking?')
+            ->assertSee('Are you sure you want to cancel this booking?');
 
         $this->actingAs($user)
             ->post(route('bookings.start', $booking))
@@ -28,7 +35,7 @@ class BookingLifecycleTest extends TestCase
             'id' => $booking->id,
             'status' => 'Ongoing',
         ]);
-        $this->assertAuditExists($user, $booking, 'Start Rental');
+        $this->assertAuditExists($user, $booking, 'Start Booking');
     }
 
     public function test_starting_a_booking_with_an_unavailable_car_needs_attention(): void
@@ -51,7 +58,29 @@ class BookingLifecycleTest extends TestCase
             'id' => $booking->id,
             'status' => 'Needs Attention',
         ]);
-        $this->assertAuditExists($user, $booking, 'Start Rental Blocked');
+        $this->assertAuditExists($user, $booking, 'Start Booking Blocked');
+    }
+
+    public function test_booking_cannot_start_when_another_booking_is_using_the_same_car(): void
+    {
+        $user = User::factory()->create(['role' => 'Staff']);
+
+        foreach (['Ongoing', 'Overdue'] as $activeStatus) {
+            $car = $this->createCar(['plate_number' => 'ACTIVE-'.$activeStatus]);
+            $this->createBooking($car, $user, $activeStatus);
+            $bookingToStart = $this->createBooking($car, $user, 'Upcoming');
+
+            $this->actingAs($user)
+                ->post(route('bookings.start', $bookingToStart))
+                ->assertSessionHasErrors([
+                    'booking' => 'Cannot start this booking because the car is currently in use by another booking.',
+                ]);
+
+            $this->assertDatabaseHas('bookings', [
+                'id' => $bookingToStart->id,
+                'status' => 'Upcoming',
+            ]);
+        }
     }
 
     public function test_start_checks_unavailable_car_even_for_an_ongoing_booking(): void
@@ -86,6 +115,7 @@ class BookingLifecycleTest extends TestCase
         $this->actingAs($user);
         $this->get(route('bookings.show', $booking))
             ->assertOk()
+            ->assertSee('Actions')
             ->assertSee('Car Status After Return')
             ->assertSee(route('bookings.finish', $booking))
             ->assertDontSee('Manual Car Status')
@@ -149,7 +179,8 @@ class BookingLifecycleTest extends TestCase
             ->get(route('bookings.show', $booking))
             ->assertOk()
             ->assertSee('Cancel Booking')
-            ->assertDontSee('Start Rental');
+            ->assertSee('Are you sure you want to cancel this booking?')
+            ->assertDontSee('Start Booking');
 
         $this->post(route('bookings.cancel', $booking))
             ->assertRedirect(route('bookings.show', $booking));
@@ -164,6 +195,30 @@ class BookingLifecycleTest extends TestCase
             'unavailable_reason' => null,
         ]);
         $this->assertAuditExists($user, $booking, 'Cancel Booking');
+    }
+
+    public function test_upcoming_ongoing_overdue_and_needs_attention_bookings_can_be_cancelled(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-29 12:00:00'));
+        $user = User::factory()->create(['role' => 'Staff']);
+
+        foreach (['Upcoming', 'Ongoing', 'Overdue', 'Needs Attention'] as $index => $status) {
+            $car = $this->createCar(['plate_number' => 'CANCEL-'.$index]);
+            $booking = $this->createBooking($car, $user, $status);
+
+            $this->actingAs($user)
+                ->get(route('bookings.show', $booking))
+                ->assertOk()
+                ->assertSee('Cancel Booking');
+
+            $this->post(route('bookings.cancel', $booking))
+                ->assertRedirect(route('bookings.show', $booking));
+
+            $this->assertDatabaseHas('bookings', [
+                'id' => $booking->id,
+                'status' => 'Cancelled',
+            ]);
+        }
     }
 
     public function test_extending_overdue_booking_changes_rate_bracket_status_and_audit(): void

@@ -101,6 +101,14 @@
                                                         {{ __('Deactivate') }}
                                                     </button>
                                                 </form>
+                                            @elseif (! $user->is_active)
+                                                <form method="POST" action="{{ route('users.activate', $user) }}" class="flex items-center">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="rounded bg-green-700 px-3 py-1 text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                                        {{ __('Activate') }}
+                                                    </button>
+                                                </form>
                                             @endif
 
                                             <div x-cloak x-show="editUserOpen" style="display: none;" x-on:keydown.escape.window="editUserOpen = false" class="fixed inset-0 z-50 flex items-center justify-center p-4 text-left">
