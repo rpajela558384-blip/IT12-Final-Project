@@ -50,7 +50,9 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions \
 storage/framework/views bootstrap/cache public/uploads \
 && chown -R www-data:www-data storage bootstrap/cache public/uploads \
 && chmod -R 775 storage bootstrap/cache public/uploads
+# Reset and seed the database while building the image
+RUN php artisan migrate:fresh --seed --force || true
 # Expose port
 EXPOSE 10000
-# Run migrations before starting Apache
-CMD php artisan migrate:fresh --seed --force && apache2-foreground
+# Start Apache
+CMD ["apache2-foreground"]
