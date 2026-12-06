@@ -19,6 +19,8 @@ class CarController extends Controller
 {
     public function index(): View
     {
+        abort_unless(in_array(Auth::user()->role, ['Admin', 'Staff'], true), 403);
+
         $cars = Car::query()
             ->orderBy('is_disabled')
             ->orderByRaw("CASE status WHEN 'Available' THEN 0 WHEN 'Unavailable' THEN 1 ELSE 2 END")
@@ -30,11 +32,71 @@ class CarController extends Controller
         return view('cars.index', compact('cars'));
     }
 
+    public function updateStatus(Request $request, Car $car): RedirectResponse
+    {
+        abort_unless(Auth::check() && in_array(Auth::user()->role, ['Admin', 'Staff'], true), 403);
+        abort_if($car->is_disabled, 404);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['Available', 'Unavailable'])],
+            'unavailable_reason' => [
+                'nullable',
+                'required_if:status,Unavailable',
+                Rule::in(['Maintenance', 'Personal Use']),
+            ],
+        ]);
+
+        if ($validated['status'] === 'Available') {
+            $validated['unavailable_reason'] = null;
+        }
+
+        DB::transaction(function () use ($car, $validated): void {
+            $car = Car::query()
+                ->lockForUpdate()
+                ->findOrFail($car->id);
+            abort_if($car->is_disabled, 404);
+
+            if (
+                $validated['status'] === 'Unavailable'
+                && Booking::query()
+                    ->where('car_id', $car->id)
+                    ->whereIn('status', ['Upcoming', 'Ongoing', 'Overdue'])
+                    ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => __('A car with an active booking cannot be marked unavailable.'),
+                ]);
+            }
+
+            $oldStatus = $car->status;
+            $oldReason = $car->unavailable_reason;
+            $car->update($validated);
+
+            $this->recordAudit(
+                'Updated Car Status',
+                'cars',
+                $car->id,
+                sprintf(
+                    'Updated %s status from %s to %s%s.',
+                    $this->describeCar($car),
+                    $oldStatus,
+                    $car->status,
+                    $oldReason !== $car->unavailable_reason
+                        ? sprintf(' (reason changed from %s to %s)', $oldReason ?? 'none', $car->unavailable_reason ?? 'none')
+                        : '',
+                ),
+            );
+        });
+
+        return redirect()->route('cars.index')->with('success', __('Car status updated successfully.'));
+    }
+
     public function rates(Car $car): View
     {
         abort_if($car->is_disabled, 404);
 
         $rates = $car->rates()
+            ->whereIn('destination_type', ['Within Davao', 'Outside Davao'])
             ->orderBy('destination_type')
             ->orderBy('duration_bracket')
             ->get();
@@ -140,6 +202,18 @@ class CarController extends Controller
                 'status' => 'Available',
                 'is_disabled' => false,
             ]);
+            $car->rates()->createMany([
+                [
+                    'destination_type' => 'System',
+                    'duration_bracket' => 'Grace Period',
+                    'amount' => 2,
+                ],
+                [
+                    'destination_type' => 'System',
+                    'duration_bracket' => 'Late Fee',
+                    'amount' => 100,
+                ],
+            ]);
 
             $this->recordAudit(
                 'Created Car',
@@ -154,16 +228,35 @@ class CarController extends Controller
 
     public function edit(Car $car): View
     {
+        abort_unless(in_array(Auth::user()->role, ['Admin', 'Staff'], true), 403);
         abort_if($car->is_disabled, 404);
 
-        return view('cars.edit', compact('car'));
+        $lateFeePerHour = $car->rates()
+            ->where('destination_type', 'System')
+            ->where('duration_bracket', 'Late Fee')
+            ->value('amount') ?? 100;
+        $gracePeriodHours = $car->rates()
+            ->where('destination_type', 'System')
+            ->where('duration_bracket', 'Grace Period')
+            ->value('amount') ?? 2;
+
+        return view('cars.edit', compact('car', 'lateFeePerHour', 'gracePeriodHours'));
     }
 
     public function update(Request $request, Car $car): RedirectResponse
     {
+        abort_unless(Auth::check() && in_array(Auth::user()->role, ['Admin', 'Staff'], true), 403);
         abort_if($car->is_disabled, 404);
 
-        $validated = $request->validate([
+        $isStaff = Auth::user()->role === 'Staff';
+        $validated = $request->validate($isStaff ? [
+            'status' => ['required', Rule::in(['Available', 'Unavailable'])],
+            'unavailable_reason' => [
+                'nullable',
+                'required_if:status,Unavailable',
+                Rule::in(['Maintenance', 'Personal Use']),
+            ],
+        ] : [
             'make' => ['required', 'string', 'max:255'],
             'model' => ['required', 'string', 'max:255'],
             'plate_number' => ['required', 'string', 'max:255', 'unique:cars,plate_number,'.$car->id],
@@ -175,13 +268,24 @@ class CarController extends Controller
                 'required_if:status,Unavailable',
                 Rule::in(['Maintenance', 'Personal Use']),
             ],
+            'late_fee_per_hour' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
+            'grace_period_hours' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
         ]);
 
         if ($validated['status'] === 'Available') {
             $validated['unavailable_reason'] = null;
         }
 
-        DB::transaction(function () use ($car, $validated): void {
+        $rateValues = [];
+        if (! $isStaff) {
+            $rateValues = array_filter([
+                'Late Fee' => $validated['late_fee_per_hour'] ?? null,
+                'Grace Period' => $validated['grace_period_hours'] ?? null,
+            ], static fn ($value): bool => $value !== null);
+            unset($validated['late_fee_per_hour'], $validated['grace_period_hours']);
+        }
+
+        DB::transaction(function () use ($car, $validated, $rateValues): void {
             $car = Car::query()
                 ->lockForUpdate()
                 ->findOrFail($car->id);
@@ -225,6 +329,31 @@ class CarController extends Controller
             }
 
             $car->update($validated);
+            foreach ($rateValues as $durationBracket => $amount) {
+                $oldAmount = $car->rates()
+                    ->where('destination_type', 'System')
+                    ->where('duration_bracket', $durationBracket)
+                    ->value('amount');
+
+                if ($oldAmount === null || (float) $oldAmount !== (float) $amount) {
+                    $label = $durationBracket === 'Late Fee' ? 'late fee per hour' : 'grace period';
+                    $changes[] = sprintf(
+                        'the %s changed from "%s" to "%s"',
+                        $label,
+                        $oldAmount ?? 'none',
+                        $amount,
+                    );
+                }
+
+                $car->rates()->updateOrCreate(
+                    [
+                        'destination_type' => 'System',
+                        'duration_bracket' => $durationBracket,
+                    ],
+                    ['amount' => $amount],
+                );
+            }
+
             $details = $changes === []
                 ? sprintf('Updated %s with no field changes.', $this->describeCar($car))
                 : sprintf(

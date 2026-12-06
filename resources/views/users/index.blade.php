@@ -1,6 +1,12 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="text-xl font-semibold leading-tight text-slate-700 dark:text-slate-100">{{ __('User Management') }}</h2>
+        <div class="flex items-center justify-between gap-4">
+            <h2 class="text-xl font-semibold leading-tight text-slate-700 dark:text-slate-100">{{ __('User Management') }}</h2>
+            <x-primary-button
+                x-data=""
+                x-on:click.prevent="$dispatch('open-modal', 'create-user')"
+            >{{ __('Add New User') }}</x-primary-button>
+        </div>
     </x-slot>
 
     <div class="py-12">
@@ -19,19 +25,11 @@
                 </div>
             @endif
 
-            <section class="rounded-lg bg-slate-50 dark:bg-slate-800 p-6 shadow-sm">
-                <div class="flex justify-end">
-                    <x-primary-button
-                        x-data=""
-                        x-on:click.prevent="$dispatch('open-modal', 'create-user')"
-                    >{{ __('Add New User') }}</x-primary-button>
-                </div>
-
-                <x-modal name="create-user" :show="$errors->createUser->isNotEmpty()" focusable>
+            <x-modal name="create-user" :show="$errors->createUser->isNotEmpty()" focusable>
                     <form method="POST" action="{{ route('users.store') }}" class="p-6">
                         @csrf
                         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Add New User') }}</h3>
-                        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ __('New users receive the default password: password123') }}</p>
+                        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ __('Set a password or leave it blank to use the default password: password123') }}</p>
                         <div class="mt-6 grid gap-4 sm:grid-cols-2">
                             <div>
                                 <label for="new-name" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Name') }}</label>
@@ -51,14 +49,18 @@
                                 </select>
                                 <x-input-error class="mt-2" :messages="$errors->createUser->get('role')" />
                             </div>
+                            <div>
+                                <label for="new-password" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Password') }}</label>
+                                <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="255" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                <x-input-error class="mt-2" :messages="$errors->createUser->get('password')" />
+                            </div>
                         </div>
                         <div class="mt-6 flex justify-end gap-3">
                             <x-secondary-button x-on:click="$dispatch('close')">{{ __('Cancel') }}</x-secondary-button>
                             <x-primary-button>{{ __('Create User') }}</x-primary-button>
                         </div>
                     </form>
-                </x-modal>
-            </section>
+            </x-modal>
 
             <section class="overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 shadow-sm">
                 <div class="overflow-x-auto">
@@ -87,12 +89,6 @@
                                         <div x-data="{ editUserOpen: false }" class="flex flex-wrap items-center justify-end gap-2">
                                             <x-secondary-button type="button" @click="editUserOpen = true">{{ __('Edit') }}</x-secondary-button>
 
-                                            <form method="POST" action="{{ route('users.reset-password', $user) }}" class="flex items-center">
-                                                @csrf
-                                                @method('PATCH')
-                                                <x-secondary-button type="submit">{{ __('Reset Password') }}</x-secondary-button>
-                                            </form>
-
                                             @if ($user->is_active && (int) $user->id !== (int) Auth::id())
                                                 <form method="POST" action="{{ route('users.destroy', $user) }}" class="flex items-center" onsubmit="return confirm('{{ __('Deactivate this user?') }}')">
                                                     @csrf
@@ -115,7 +111,7 @@
                                                 <div class="absolute inset-0 bg-slate-950/70" @click="editUserOpen = false"></div>
                                                 <div class="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-lg bg-slate-50 p-6 text-slate-800 shadow-xl dark:bg-slate-800 dark:text-slate-100" role="dialog" aria-modal="true" aria-labelledby="edit-user-title-{{ $user->id }}">
                                                     <h3 id="edit-user-title-{{ $user->id }}" class="mb-5 text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Edit User') }}</h3>
-                                                    <form method="POST" action="{{ route('users.update', $user) }}" class="space-y-4">
+                                                    <form id="edit-user-form-{{ $user->id }}" method="POST" action="{{ route('users.update', $user) }}" class="space-y-4">
                                                         @csrf
                                                         @method('PUT')
                                                         <div>
@@ -133,11 +129,18 @@
                                                                 <option value="Admin" @selected($user->role === 'Admin')>{{ __('Admin') }}</option>
                                                             </select>
                                                         </div>
+                                                    </form>
+                                                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                                        <form method="POST" action="{{ route('users.reset-password', $user) }}">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <x-secondary-button type="submit">{{ __('Reset Password') }}</x-secondary-button>
+                                                        </form>
                                                         <div class="flex justify-end gap-3">
                                                             <x-secondary-button type="button" @click="editUserOpen = false">{{ __('Cancel') }}</x-secondary-button>
-                                                            <x-primary-button>{{ __('Save Changes') }}</x-primary-button>
+                                                            <x-primary-button type="submit" form="edit-user-form-{{ $user->id }}">{{ __('Save Changes') }}</x-primary-button>
                                                         </div>
-                                                    </form>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>

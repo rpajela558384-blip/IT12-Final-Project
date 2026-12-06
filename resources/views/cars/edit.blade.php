@@ -1,4 +1,5 @@
 <x-app-layout>
+    @php($isStaff = Auth::user()->role === 'Staff')
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-slate-700 dark:text-slate-100 leading-tight">{{ __('Edit Car') }}</h2>
     </x-slot>
@@ -25,7 +26,22 @@
                 <form method="POST" action="{{ route('cars.update', $car) }}" class="space-y-6" x-data="{ status: @js(old('status', $car->status)) }">
                     @csrf
                     @method('PUT')
-                    @include('cars.partials.form')
+                    <fieldset @disabled($isStaff) class="space-y-6">
+                        <legend class="sr-only">{{ __('Car Details') }}</legend>
+                        @include('cars.partials.form')
+
+                        <div>
+                            <label for="late_fee_per_hour" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Late Fee Per Hour') }}</label>
+                            <input id="late_fee_per_hour" name="late_fee_per_hour" type="number" min="0" max="999999.99" step="0.01" value="{{ old('late_fee_per_hour', $lateFeePerHour) }}" @disabled($isStaff) required class="w-full rounded-md border-slate-300 dark:border-slate-600 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <x-input-error :messages="$errors->get('late_fee_per_hour')" class="mt-2" />
+                        </div>
+
+                        <div>
+                            <label for="grace_period_hours" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Grace Period (Hours)') }}</label>
+                            <input id="grace_period_hours" name="grace_period_hours" type="number" min="0" max="999999.99" step="0.01" value="{{ old('grace_period_hours', $gracePeriodHours) }}" @disabled($isStaff) required class="w-full rounded-md border-slate-300 dark:border-slate-600 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <x-input-error :messages="$errors->get('grace_period_hours')" class="mt-2" />
+                        </div>
+                    </fieldset>
 
                     <div>
                         <label for="car_status" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Car Status') }}</label>

@@ -32,6 +32,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/bookings/{booking}/finish', [BookingController::class, 'finish'])->name('bookings.finish');
     Route::post('/bookings/{booking}/waive', [BookingController::class, 'waive'])->name('bookings.waive');
 
+    Route::get('/cars', [CarController::class, 'index'])->name('cars.index');
+    Route::patch('/cars/{car}/status', [CarController::class, 'updateStatus'])->name('cars.update-status');
+    Route::get('/cars/{car}/edit', [CarController::class, 'edit'])->name('cars.edit');
+    Route::match(['put', 'patch'], '/cars/{car}', [CarController::class, 'update'])->name('cars.update');
 });
 
 Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
@@ -45,7 +49,7 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::put('/cars/{car}/rates/{rate}', [CarController::class, 'updateRate'])->name('cars.rates.update');
     Route::patch('/cars/{car}/enable', [CarController::class, 'enable'])->name('cars.enable');
 
-    Route::resource('cars', CarController::class);
+    Route::resource('cars', CarController::class)->except(['index', 'edit', 'update']);
 });
 
 require __DIR__.'/auth.php';

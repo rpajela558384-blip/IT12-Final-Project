@@ -29,15 +29,24 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255', 'unique:users,username'],
             'role' => ['required', Rule::in(['Admin', 'Staff'])],
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
         ]);
+        $password = $validated['password'] ?? null;
 
         User::create([
-            ...$validated,
-            'password' => bcrypt('password123'),
+            'name' => $validated['name'],
+            'username' => $validated['username'],
+            'role' => $validated['role'],
+            'password' => bcrypt($password ?: 'password123'),
             'is_active' => true,
         ]);
 
-        return redirect()->route('users.index')->with('success', __('User created. Default password: password123'));
+        return redirect()->route('users.index')->with(
+            'success',
+            $password
+                ? __('User created.')
+                : __('User created. Default password: password123'),
+        );
     }
 
     public function update(Request $request, User $user): RedirectResponse

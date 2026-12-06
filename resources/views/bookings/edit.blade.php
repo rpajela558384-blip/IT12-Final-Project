@@ -34,6 +34,7 @@
                     x-data="{
                         rentalType: @js(old('rental_type', $booking->rental_type)),
                         destinationType: @js(old('destination_type', $booking->destination_type)),
+                        rateType: @js(old('rate_type', $booking->rate_type ?? 'Fixed')),
                         selectedCarId: @js((string) old('car_id', $booking->car_id)),
                         previousCarStatus: @js(old('previous_car_status', $booking->car->status))
                     }"
@@ -126,8 +127,21 @@
                     </div>
 
                     <div x-show="destinationType === 'Custom'" style="display: none;">
-                        <x-input-label for="custom_rate" :value="__('Custom Rate')" />
-                        <x-text-input id="custom_rate" name="custom_rate" type="number" min="0" max="999999.99" step="0.01" class="mt-1 block w-full" :value="old('custom_rate', $booking->custom_rate)" x-bind:required="destinationType === 'Custom'" />
+                        <x-input-label for="rate_type" :value="__('Rate Type')" />
+                        <select id="rate_type" name="rate_type" x-model="rateType" x-bind:required="destinationType === 'Custom'" x-bind:disabled="destinationType !== 'Custom'" class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <option value="">{{ __('Select rate type') }}</option>
+                            <option value="Fixed">{{ __('Fixed') }}</option>
+                            <option value="Bracketed">{{ __('Bracketed') }}</option>
+                        </select>
+                        <x-input-error :messages="$errors->get('rate_type')" class="mt-2" />
+                    </div>
+
+                    <div x-show="destinationType === 'Custom' && (rateType === 'Fixed' || rateType === 'Bracketed')" style="display: none;">
+                        <label for="custom_rate" class="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                            <span x-show="rateType === 'Fixed'">{{ __('Fixed Custom Rate (PHP)') }}</span>
+                            <span x-show="rateType === 'Bracketed'">{{ __('Custom Rate per 12-Hour Bracket (PHP)') }}</span>
+                        </label>
+                        <x-text-input id="custom_rate" name="custom_rate" type="number" min="0" max="999999.99" step="0.01" class="mt-1 block w-full" :value="old('custom_rate', $booking->custom_rate)" x-bind:required="destinationType === 'Custom' && (rateType === 'Fixed' || rateType === 'Bracketed')" x-bind:disabled="destinationType !== 'Custom' || (rateType !== 'Fixed' && rateType !== 'Bracketed')" />
                         <x-input-error :messages="$errors->get('custom_rate')" class="mt-2" />
                     </div>
 

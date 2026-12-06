@@ -1,6 +1,14 @@
 <x-app-layout>
+    @php($isAdmin = Auth::user()->role === 'Admin')
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-700 dark:text-slate-100 leading-tight">{{ __('Cars') }}</h2>
+        <div class="flex items-center justify-between gap-4">
+            <h2 class="font-semibold text-xl text-slate-700 dark:text-slate-100 leading-tight">{{ __('Cars') }}</h2>
+            @if ($isAdmin)
+                <a href="{{ route('cars.create') }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                    {{ __('Add New Car') }}
+                </a>
+            @endif
+        </div>
     </x-slot>
 
     <div class="py-12">
@@ -20,12 +28,6 @@
                     </ul>
                 </div>
             @endif
-
-            <div class="mb-6 flex flex-wrap justify-between gap-3">
-                <a href="{{ route('cars.create') }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                    {{ __('Add New Car') }}
-                </a>
-            </div>
 
             <div class="mb-6 flex flex-col gap-4 rounded-lg bg-slate-50 dark:bg-slate-800 p-4 shadow-sm sm:flex-row sm:items-end">
                 <div class="flex-1">
@@ -64,27 +66,33 @@
                                     <td class="whitespace-nowrap px-6 py-4 text-right text-sm">
                                         <div class="flex justify-end gap-3">
                                             @if ($car->is_disabled)
-                                                <form method="POST" action="{{ route('cars.enable', $car) }}">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button type="submit" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                                                        {{ __('Enable') }}
-                                                    </button>
-                                                </form>
+                                                @if ($isAdmin)
+                                                    <form method="POST" action="{{ route('cars.enable', $car) }}">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <button type="submit" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                                            {{ __('Enable') }}
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             @else
-                                                <a href="{{ route('cars.rates', $car) }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                                                    {{ __('Manage Rates') }}
-                                                </a>
+                                                @if ($isAdmin)
+                                                    <a href="{{ route('cars.rates', $car) }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                                        {{ __('Manage Rates') }}
+                                                    </a>
+                                                @endif
                                                 <a href="{{ route('cars.edit', $car) }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                                                     {{ __('Edit') }}
                                                 </a>
-                                                <form method="POST" action="{{ route('cars.destroy', $car) }}" onsubmit="return confirm('{{ __('Disable this car?') }}')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="inline-flex items-center rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                                                        {{ __('Disable') }}
-                                                    </button>
-                                                </form>
+                                                @if ($isAdmin)
+                                                    <form method="POST" action="{{ route('cars.destroy', $car) }}" onsubmit="return confirm('{{ __('Disable this car?') }}')">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="inline-flex items-center rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                                            {{ __('Disable') }}
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             @endif
                                         </div>
                                     </td>

@@ -15,6 +15,7 @@ class Booking extends Model
         'customer_contact',
         'destination',
         'destination_type',
+        'rate_type',
         'start_datetime',
         'end_datetime',
         'rental_type',
