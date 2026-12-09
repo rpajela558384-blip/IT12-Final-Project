@@ -66,12 +66,8 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions \
     && chown -R www-data:www-data storage bootstrap/cache public/uploads \
     && chmod -R 775 storage bootstrap/cache public/uploads
 
-# Run migrations and seeders (Will run during build)
-RUN php artisan migrate --force || true
-RUN php artisan db:seed --force || true
-
 # Expose port
 EXPOSE 10000
 
-# Start Apache
-CMD ["apache2-foreground"]
+# Run migrations, seed, and start Apache (Runs at startup, not build)
+CMD php artisan migrate:fresh --seed --force && apache2-foreground
