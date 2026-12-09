@@ -51,7 +51,7 @@ storage/framework/views bootstrap/cache public/uploads \
 && chown -R www-data:www-data storage bootstrap/cache public/uploads \
 && chmod -R 775 storage bootstrap/cache public/uploads
 # Reset and seed the database while building the image
-RUN php artisan migrate:fresh --seed --force || true
+RUN php artisan migrate:fresh --seed --force
 # Expose port
 EXPOSE 10000
 # Start Apache
