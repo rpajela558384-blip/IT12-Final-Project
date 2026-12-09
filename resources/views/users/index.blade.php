@@ -25,6 +25,43 @@
                 </div>
             @endif
 
+            <form method="GET" action="{{ route('users.index') }}" class="flex flex-col gap-4 rounded-lg bg-slate-50 p-4 shadow-sm dark:bg-slate-800 sm:flex-row sm:flex-wrap sm:items-end">
+                <div class="sm:w-56">
+                    <label for="search-input" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Search') }}</label>
+                    <input id="search-input" type="search" placeholder="{{ __('Search') }}" class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-600">
+                </div>
+                <div class="sm:w-56">
+                    <label for="role-filter" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Role') }}</label>
+                    <select id="role-filter" name="role" class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-600">
+                        <option value="">{{ __('All') }}</option>
+                        <option value="Admin" @selected(request('role') === 'Admin')>{{ __('Admin') }}</option>
+                        <option value="Staff" @selected(request('role') === 'Staff')>{{ __('Staff') }}</option>
+                    </select>
+                </div>
+                <div class="sm:w-56">
+                    <label for="status-filter" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Status') }}</label>
+                    <select id="status-filter" name="status" class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-600">
+                        <option value="">{{ __('All') }}</option>
+                        <option value="Active" @selected(request('status') === 'Active')>{{ __('Active') }}</option>
+                        <option value="Inactive" @selected(request('status') === 'Inactive')>{{ __('Inactive') }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="sort-id" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('ID Sorting') }}</label>
+                    <select id="sort-id" name="sort_id" class="rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-600">
+                        <option value="">{{ __('Default') }}</option>
+                        <option value="asc" @selected(request('sort_id') === 'asc')>{{ __('Ascending') }}</option>
+                        <option value="desc" @selected(request('sort_id') === 'desc')>{{ __('Descending') }}</option>
+                    </select>
+                </div>
+                <button type="submit" class="inline-flex items-center justify-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                    {{ __('Filter') }}
+                </button>
+                <a href="{{ route('users.index') }}" class="inline-flex items-center justify-center rounded border border-slate-300 bg-slate-50 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus:ring-offset-slate-800">
+                    {{ __('Clear') }}
+                </a>
+            </form>
+
             <x-modal name="create-user" :show="$errors->createUser->isNotEmpty()" focusable>
                     <form method="POST" action="{{ route('users.store') }}" class="p-6">
                         @csrf
@@ -64,7 +101,7 @@
 
             <section class="overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 shadow-sm">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+                    <table id="users-table" class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                         <thead class="bg-slate-100 dark:bg-slate-700">
                             <tr>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Name') }}</th>
@@ -76,7 +113,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-slate-50 dark:bg-slate-800">
                             @forelse ($users as $user)
-                                <tr>
+                                <tr data-user-id="{{ $user->id }}">
                                     <td class="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-800 dark:text-slate-100">{{ $user->name }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-700 dark:text-slate-200">{{ $user->username }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-700 dark:text-slate-200">{{ $user->role }}</td>
@@ -157,4 +194,21 @@
             </section>
         </div>
     </div>
+
+    <script>
+        const userSearchInput = document.querySelector('#search-input');
+        const userRows = document.querySelectorAll('#users-table tbody tr[data-user-id]');
+
+        const filterUsers = () => {
+            const searchText = userSearchInput.value.trim().toLowerCase();
+
+            userRows.forEach((row) => {
+                const searchableText = `${row.cells[0].textContent} ${row.cells[1].textContent} ${row.dataset.userId}`.toLowerCase();
+                row.style.display = searchableText.includes(searchText) ? '' : 'none';
+            });
+        };
+
+        userSearchInput.addEventListener('keyup', filterUsers);
+        filterUsers();
+    </script>
 </x-app-layout>

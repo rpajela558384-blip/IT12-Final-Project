@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
+    Route::get('/bookings/{booking}/pdf', [BookingController::class, 'downloadPdf'])->name('bookings.pdf');
     Route::resource('bookings', BookingController::class)->only(['index', 'show', 'create', 'store', 'edit', 'update']);
     Route::post('/bookings/{booking}/start', [BookingController::class, 'start'])->name('bookings.start');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');

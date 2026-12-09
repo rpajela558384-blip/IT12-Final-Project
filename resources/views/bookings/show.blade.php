@@ -3,6 +3,9 @@
         <div class="flex items-center justify-between gap-4">
             <h2 class="font-semibold text-xl text-slate-700 dark:text-slate-100 leading-tight">{{ __('Booking Details') }}</h2>
             <div class="flex flex-wrap justify-end gap-2">
+                <a href="{{ route('bookings.pdf', $booking->id) }}" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                    {{ __('Export to PDF') }}
+                </a>
                 @if (! in_array($booking->status, ['Finished', 'Cancelled'], true))
                     <a href="{{ route('bookings.edit', $booking->id) }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                         {{ __('Edit Booking') }}
@@ -185,7 +188,7 @@
                             <div class="rounded-md border border-slate-300 p-5 dark:border-slate-600">
                                 <h4 class="text-base font-semibold text-slate-800 dark:text-slate-100">{{ __('Finish / Return Car') }}</h4>
                                 <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
-                                    {{ __('The actual return time is recorded automatically when you submit this form.') }}
+                                    {{ __('Select the actual time the customer returned the car.') }}
                                 </p>
                                 <form method="POST" action="{{ route('bookings.finish', $booking) }}" class="mt-4 space-y-4" x-data="{ carStatus: @js(old('car_status', '')) }" onsubmit="return confirm('{{ __('Are you sure you want to finish and return this car?') }}')">
                                     @csrf
@@ -194,7 +197,7 @@
                                             <label for="actual_return_datetime" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
                                                 {{ __('Actual Return Time') }}
                                             </label>
-                                            <input id="actual_return_datetime" type="datetime-local" value="{{ now()->format('Y-m-d\TH:i') }}" readonly class="w-full rounded-md border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-sm">
+                                            <input id="actual_return_datetime" name="actual_return_datetime" type="datetime-local" value="{{ old('actual_return_datetime', now()->format('Y-m-d\TH:i')) }}" required class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                         </div>
 
                                         <div>

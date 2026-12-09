@@ -57,42 +57,51 @@
                     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ __('No alerts at this time.') }}</p>
                 @else
                     <div class="mt-4 overflow-x-auto">
-                        <table class="min-w-full divide-y divide-red-200 dark:divide-red-800">
-                            <thead class="bg-red-100 dark:bg-red-900/50 text-left text-sm font-semibold text-red-900 dark:text-red-100">
+                        <table class="min-w-full divide-y divide-neutral-200 dark:divide-slate-700">
+                            <thead class="bg-neutral-100 dark:bg-slate-700 text-left text-sm font-semibold text-neutral-800 dark:text-slate-100">
                                 <tr>
-                                    <th class="px-4 py-3">{{ __('Customer') }}</th>
-                                    <th class="px-4 py-3">{{ __('Car') }}</th>
-                                    <th class="px-4 py-3">{{ __('Start') }}</th>
-                                    <th class="px-4 py-3">{{ __('End') }}</th>
-                                    <th class="px-4 py-3">{{ __('Status') }}</th>
+                                    <th class="px-6 py-4">{{ __('Customer') }}</th>
+                                    <th class="px-6 py-4">{{ __('Car') }}</th>
+                                    <th class="px-6 py-4 tabular-nums">{{ __('Start') }}</th>
+                                    <th class="px-6 py-4 tabular-nums">{{ __('End') }}</th>
+                                    <th class="px-6 py-4">{{ __('Status') }}</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-red-200 dark:divide-red-800 bg-red-50 dark:bg-red-900/30 text-sm text-red-900 dark:text-red-100">
+                            <tbody class="divide-y divide-neutral-200 dark:divide-slate-700 bg-white text-sm text-neutral-800 dark:bg-slate-800 dark:text-slate-100">
                                 @foreach ($alerts as $booking)
+                                    @php
+                                        $alertStatusClasses = match ($booking->status) {
+                                            'Overdue' => 'text-red-700 bg-red-50 border-red-200',
+                                            'Needs Attention' => 'text-yellow-600 bg-yellow-50 border-yellow-200',
+                                            default => 'text-neutral-700 bg-neutral-50 border-neutral-200',
+                                        };
+                                    @endphp
                                     <tr>
-                                        <td class="whitespace-nowrap px-4 py-3">
+                                        <td class="whitespace-nowrap px-6 py-4">
                                             <a href="{{ route('bookings.show', $booking->id) }}" class="block hover:underline">
                                                 {{ $booking->customer_name }}
                                             </a>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3">
+                                        <td class="whitespace-nowrap px-6 py-4">
                                             <a href="{{ route('bookings.show', $booking->id) }}" class="block hover:underline">
                                                 {{ $booking->car->make }} {{ $booking->car->model }}
                                             </a>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3">
+                                        <td class="whitespace-nowrap px-6 py-4 tabular-nums">
                                             <a href="{{ route('bookings.show', $booking->id) }}" class="block hover:underline">
                                                 {{ \Carbon\Carbon::parse($booking->start_datetime)->format('M j, Y g:i A') }}
                                             </a>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3">
+                                        <td class="whitespace-nowrap px-6 py-4 tabular-nums">
                                             <a href="{{ route('bookings.show', $booking->id) }}" class="block hover:underline">
                                                 {{ \Carbon\Carbon::parse($booking->end_datetime)->format('M j, Y g:i A') }}
                                             </a>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3 font-semibold">
-                                            <a href="{{ route('bookings.show', $booking->id) }}" class="block hover:underline">
-                                                {{ $booking->status }}
+                                        <td class="whitespace-nowrap px-6 py-4">
+                                            <a href="{{ route('bookings.show', $booking->id) }}">
+                                                <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold {{ $alertStatusClasses }}">
+                                                    {{ __($booking->status) }}
+                                                </span>
                                             </a>
                                         </td>
                                     </tr>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Car;
 use App\Models\CarRate;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
@@ -20,10 +21,28 @@ class BookingController extends Controller
 {
     private const UNEDITABLE_STATUSES = ['Finished', 'Cancelled'];
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $bookings = Booking::with('car')
-            ->orderByRaw("CASE status
+        $bookingsQuery = Booking::with('car');
+
+        $status = $request->query('status');
+        if (in_array($status, ['Upcoming', 'Ongoing', 'Overdue', 'Finished', 'Cancelled', 'Needs Attention'], true)) {
+            $bookingsQuery->where('status', $status);
+        }
+
+        if ($request->filled('date_from')) {
+            $bookingsQuery->whereDate('start_datetime', '>=', $request->query('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $bookingsQuery->whereDate('start_datetime', '<=', $request->query('date_to'));
+        }
+
+        $sortId = strtolower((string) $request->query('sort_id', ''));
+        if (in_array($sortId, ['asc', 'desc'], true)) {
+            $bookingsQuery->orderBy('id', $sortId);
+        } else {
+            $bookingsQuery->orderByRaw("CASE status
                 WHEN 'Needs Attention' THEN 0
                 WHEN 'Overdue' THEN 1
                 WHEN 'Ongoing' THEN 2
@@ -32,8 +51,10 @@ class BookingController extends Controller
                 WHEN 'Cancelled' THEN 5
                 ELSE 6
             END")
-            ->orderByDesc('start_datetime')
-            ->get();
+                ->orderByDesc('start_datetime');
+        }
+
+        $bookings = $bookingsQuery->get();
 
         return view('bookings.index', compact('bookings'));
     }
@@ -284,6 +305,16 @@ class BookingController extends Controller
         $booking->load('car', 'creator');
 
         return view('bookings.show', compact('booking'));
+    }
+
+    public function downloadPdf(Booking $booking)
+    {
+        $booking->load('car');
+        $totalPrice = (float) $booking->base_rate
+            + (! $booking->is_waived ? (float) ($booking->extra_charge_computed ?? 0) : 0);
+
+        return Pdf::loadView('bookings.pdf', compact('booking', 'totalPrice'))
+            ->download('booking-receipt-'.$booking->id.'.pdf');
     }
 
     public function start(Request $request, Booking $booking): RedirectResponse

@@ -13,12 +13,39 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $users = User::query()
-            ->orderBy('name')
-            ->orderBy('id')
-            ->get();
+        $usersQuery = User::query();
+
+        $search = $request->query('search');
+        if (is_string($search) && trim($search) !== '') {
+            $search = trim($search);
+            $usersQuery->where(function ($query) use ($search): void {
+                $query
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%");
+            });
+        }
+
+        if (in_array($request->query('role'), ['Admin', 'Staff'], true)) {
+            $usersQuery->where('role', $request->query('role'));
+        }
+
+        $status = $request->query('status');
+        if (in_array($status, ['Active', 'Inactive'], true)) {
+            $usersQuery->where('is_active', $status === 'Active');
+        }
+
+        $sortId = strtolower((string) $request->query('sort_id', ''));
+        if (in_array($sortId, ['asc', 'desc'], true)) {
+            $usersQuery->orderBy('id', $sortId);
+        } else {
+            $usersQuery
+                ->orderBy('name')
+                ->orderBy('id');
+        }
+
+        $users = $usersQuery->get();
 
         return view('users.index', compact('users'));
     }

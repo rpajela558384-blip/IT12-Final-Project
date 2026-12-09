@@ -142,6 +142,7 @@
                             <span x-show="rateType === 'Bracketed'">{{ __('Custom Rate per 12-Hour Bracket (PHP)') }}</span>
                         </label>
                         <x-text-input id="custom_rate" name="custom_rate" type="number" min="0" max="999999.99" step="0.01" class="mt-1 block w-full" :value="old('custom_rate', $booking->custom_rate)" x-bind:required="destinationType === 'Custom' && (rateType === 'Fixed' || rateType === 'Bracketed')" x-bind:disabled="destinationType !== 'Custom' || (rateType !== 'Fixed' && rateType !== 'Bracketed')" />
+                        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ __('Rates apply per 12-hour block (e.g., 14 hours = 2 blocks).') }}</p>
                         <x-input-error :messages="$errors->get('custom_rate')" class="mt-2" />
                     </div>
 

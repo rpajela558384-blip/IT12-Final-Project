@@ -17,16 +17,29 @@ use Illuminate\View\View;
 
 class CarController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         abort_unless(in_array(Auth::user()->role, ['Admin', 'Staff'], true), 403);
 
-        $cars = Car::query()
-            ->orderBy('is_disabled')
-            ->orderByRaw("CASE status WHEN 'Available' THEN 0 WHEN 'Unavailable' THEN 1 ELSE 2 END")
-            ->orderBy('make')
-            ->orderBy('model')
-            ->paginate(10)
+        $carsQuery = Car::query();
+
+        $status = $request->query('status');
+        if (in_array($status, ['Available', 'Unavailable'], true)) {
+            $carsQuery->where('status', $status);
+        }
+
+        $sortId = strtolower((string) $request->query('sort_id', ''));
+        if (in_array($sortId, ['asc', 'desc'], true)) {
+            $carsQuery->orderBy('id', $sortId);
+        } else {
+            $carsQuery
+                ->orderBy('is_disabled')
+                ->orderByRaw("CASE status WHEN 'Available' THEN 0 WHEN 'Unavailable' THEN 1 ELSE 2 END")
+                ->orderBy('make')
+                ->orderBy('model');
+        }
+
+        $cars = $carsQuery->paginate(10)
             ->withQueryString();
 
         return view('cars.index', compact('cars'));

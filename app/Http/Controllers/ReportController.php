@@ -4,14 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ReportController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('reports.index', $this->reportData());
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $startDate = Carbon::parse($validated['start_date'] ?? Carbon::now()->startOfMonth()->toDateString())->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'] ?? Carbon::now()->endOfMonth()->toDateString())->endOfDay();
+
+        if ($endDate->lt($startDate)) {
+            throw ValidationException::withMessages([
+                'end_date' => __('The end date must be on or after the start date.'),
+            ]);
+        }
+
+        return view('reports.index', $this->reportData($startDate, $endDate));
     }
 
     public function downloadPdf(): Response
@@ -20,33 +36,60 @@ class ReportController extends Controller
             ->download('booking-report.pdf');
     }
 
-    private function reportData(): array
+    private function reportData(?Carbon $startDate = null, ?Carbon $endDate = null): array
     {
-        $finishedBookings = Booking::query()
+        $startDate = ($startDate ?? Carbon::now()->startOfMonth())->copy()->startOfDay();
+        $endDate = ($endDate ?? Carbon::now()->endOfMonth())->copy()->endOfDay();
+        $bookingsInRange = static fn () => Booking::query()
+            ->whereBetween('start_datetime', [$startDate, $endDate]);
+
+        $finishedBookings = $bookingsInRange()
             ->where('status', 'Finished')
             ->with('car:id,make,model,plate_number')
-            ->get(['id', 'car_id', 'start_datetime', 'end_datetime']);
+            ->get(['id', 'car_id', 'start_datetime', 'end_datetime', 'base_rate', 'custom_rate']);
+        $bookingStatusBreakdown = $bookingsInRange()
+            ->select('status')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('status')
+            ->orderBy('status')
+            ->get();
 
         $durationInHours = static fn (Booking $booking): float => (
             strtotime((string) $booking->end_datetime) - strtotime((string) $booking->start_datetime)
         ) / 3600;
 
         $totalBookings = $finishedBookings->count();
+        $totalRevenue = round((float) $finishedBookings->sum(
+            static fn (Booking $booking): float => (float) $booking->base_rate + (float) ($booking->custom_rate ?? 0),
+        ), 2);
+        $averageTripValue = $totalBookings === 0
+            ? null
+            : round($totalRevenue / $totalBookings, 2);
         $averageDuration = $totalBookings === 0
             ? null
             : round((float) $finishedBookings->avg($durationInHours), 2);
 
-        $bookingsByCar = $finishedBookings
+        $carPerformance = $finishedBookings
             ->groupBy('car_id')
             ->map(static function ($bookings) use ($durationInHours): object {
+                $totalTrips = $bookings->count();
+                $totalRevenue = (float) $bookings->sum(
+                    static fn (Booking $booking): float => (float) $booking->base_rate + (float) ($booking->custom_rate ?? 0),
+                );
+                $totalHoursRented = (float) $bookings->sum($durationInHours);
+
                 return (object) [
                     'car' => $bookings->first()->car,
-                    'total_bookings' => $bookings->count(),
-                    'total_booking_hours' => round((float) $bookings->sum($durationInHours), 2),
+                    'total_trips' => $totalTrips,
+                    'total_revenue' => round($totalRevenue, 2),
+                    'total_hours_rented' => round($totalHoursRented, 2),
+                    'total_bookings' => $totalTrips,
+                    'total_booking_hours' => round($totalHoursRented, 2),
                 ];
             })
-            ->sortByDesc('total_bookings')
+            ->sortByDesc('total_trips')
             ->values();
+        $bookingsByCar = $carPerformance;
 
         $mostBookedCar = data_get($bookingsByCar->first(), 'car');
 
@@ -54,7 +97,13 @@ class ReportController extends Controller
             'mostBookedCar',
             'averageDuration',
             'totalBookings',
+            'totalRevenue',
+            'averageTripValue',
             'bookingsByCar',
+            'carPerformance',
+            'bookingStatusBreakdown',
+            'startDate',
+            'endDate',
         );
     }
 }

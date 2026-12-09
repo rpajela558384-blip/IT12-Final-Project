@@ -16,30 +16,50 @@
                 </div>
             @endif
 
-            <div class="mb-6 flex flex-col gap-4 rounded-lg bg-slate-50 dark:bg-slate-800 p-4 shadow-sm sm:flex-row sm:items-end">
+            <form method="GET" action="{{ route('bookings.index') }}" class="mb-6 flex flex-col gap-4 rounded-lg bg-slate-50 dark:bg-slate-800 p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-end">
                 <div class="flex-1">
-                    <label for="search-input" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Search Customer') }}</label>
-                    <input id="search-input" type="search" value="{{ request('search', '') }}" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="{{ __('Customer name') }}">
+                    <label for="search-input" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Search') }}</label>
+                    <input id="search-input" name="search" type="search" value="{{ request('search', '') }}" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="{{ __('Search') }}">
                 </div>
                 <div class="sm:w-56">
                     <label for="status-filter" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Status') }}</label>
-                    <select id="status-filter" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <select id="status-filter" name="status" class="w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="">{{ __('All') }}</option>
                         @foreach (['Upcoming', 'Ongoing', 'Overdue', 'Finished', 'Cancelled', 'Needs Attention'] as $bookingStatus)
                             <option value="{{ $bookingStatus }}" @selected(request('status') === $bookingStatus)>{{ __($bookingStatus) }}</option>
                         @endforeach
                     </select>
                 </div>
+                <div>
+                    <label for="date-from" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Start Date') }}</label>
+                    <input id="date-from" name="date_from" type="date" value="{{ request('date_from') }}" class="rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label for="date-to" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('End Date') }}</label>
+                    <input id="date-to" name="date_to" type="date" value="{{ request('date_to') }}" class="rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label for="booking-sort-id" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('ID Sorting') }}</label>
+                    <select id="booking-sort-id" name="sort_id" class="rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="">{{ __('Default') }}</option>
+                        <option value="asc" @selected(request('sort_id') === 'asc')>{{ __('Ascending') }}</option>
+                        <option value="desc" @selected(request('sort_id') === 'desc')>{{ __('Descending') }}</option>
+                    </select>
+                </div>
+                <button type="submit" class="inline-flex items-center justify-center rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                    {{ __('Filter') }}
+                </button>
                 <button id="clear-booking-filters" type="button" class="inline-flex items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                     {{ __('Clear') }}
                 </button>
-            </div>
+            </form>
 
             <div class="overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 shadow-sm">
                 <div class="overflow-x-auto">
                     <table id="bookings-table" class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                         <thead class="bg-slate-100 dark:bg-slate-700">
                             <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('ID') }}</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Car') }}</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Customer') }}</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Start') }}</th>
@@ -51,6 +71,7 @@
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-slate-50 dark:bg-slate-800">
                             @foreach ($bookings as $booking)
                                 <tr data-search-row data-status="{{ $booking->status }}">
+                                    <td class="whitespace-nowrap px-6 py-4 text-sm tabular-nums text-slate-800 dark:text-slate-100">#{{ $booking->id }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-800 dark:text-slate-100">
                                         {{ $booking->car->make }} {{ $booking->car->model }} ({{ $booking->car->plate_number }})
                                     </td>
@@ -81,7 +102,7 @@
                                 </tr>
                             @endforeach
                             <tr id="no-matching-bookings" style="display: none;">
-                                <td colspan="6" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                <td colspan="7" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                                     {{ __('No bookings match the selected filters.') }}
                                 </td>
                             </tr>
@@ -129,7 +150,8 @@
             const searchText = searchInput.value.trim().toLowerCase();
             const selectedStatus = statusFilter.value;
             const matchingRows = Array.from(bookingRows).filter((row) => {
-                const matchesSearch = row.textContent.toLowerCase().includes(searchText);
+                const rowText = row.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
+                const matchesSearch = rowText.includes(searchText);
                 const matchesStatus = selectedStatus === '' || row.dataset.status === selectedStatus;
 
                 return matchesSearch && matchesStatus;
@@ -164,10 +186,7 @@
             filterBookingRows();
         });
         clearBookingFilters.addEventListener('click', () => {
-            searchInput.value = '';
-            statusFilter.value = '';
-            currentPage = 1;
-            filterBookingRows();
+            window.location.href = '{{ route('bookings.index') }}';
         });
         previousPageButton.addEventListener('click', () => {
             currentPage -= 1;
