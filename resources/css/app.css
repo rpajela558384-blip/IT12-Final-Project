@@ -46,3 +46,33 @@ html.text-size-extra-large {
         @apply -translate-y-px;
     }
 }
+
+/* Force all inputs in dark mode to be neutral dark gray */
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+    background-color: #0a0a0a !important; /* Tailwind neutral-950 */
+    border-color: #262626 !important; /* Tailwind neutral-800 */
+    color: #f5f5f5 !important; /* Tailwind neutral-100 */
+    color-scheme: dark;
+}
+
+/* Make date picker icons white */
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+}
+
+/* Remove default browser autofill background */
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover, 
+.dark input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 30px #0a0a0a inset !important;
+    -webkit-text-fill-color: #f5f5f5 !important;
+}
+
+/* Fix placeholder text color in dark mode */
+.dark input::placeholder,
+.dark textarea::placeholder {
+    color: #a3a3a3 !important; /* Tailwind neutral-400 */
+    opacity: 1; /* Firefox lowers opacity by default */
+}

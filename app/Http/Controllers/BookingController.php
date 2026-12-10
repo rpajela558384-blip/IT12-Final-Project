@@ -246,6 +246,12 @@ class BookingController extends Controller
                 'base_rate' => $baseRate,
             ]);
 
+            // FORCE STATUS RESET: If the booking was stuck in Needs Attention, move it back to Upcoming
+            if ($booking->status === 'Needs Attention') {
+                $booking->status = 'Upcoming';
+                $booking->save();
+            }
+
             $changes = [];
             if ($carChanged) {
                 $changes[] = sprintf('the car changed from %s to %s', $this->describeCar($oldCar), $this->describeCar($newCar));

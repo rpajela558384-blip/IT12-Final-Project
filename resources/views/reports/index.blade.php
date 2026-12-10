@@ -1,8 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
-            <h2 class="text-xl font-semibold leading-tight text-slate-700 dark:text-slate-100">{{ __('Reports') }}</h2>
-            <a href="{{ route('reports.pdf') }}" class="inline-flex items-center rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+            <h2 class="text-xl font-semibold leading-tight text-neutral-800 dark:text-neutral-100">{{ __('Reports') }}</h2>
+            <a href="{{ route('reports.pdf') }}" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950">
                 {{ __('Export to PDF') }}
             </a>
         </div>
@@ -10,45 +10,45 @@
 
     <div class="py-12">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <form method="GET" action="{{ route('reports.index') }}" class="mb-8 flex flex-col gap-4 rounded-lg bg-slate-50 p-4 shadow-sm dark:bg-slate-800 sm:flex-row sm:flex-wrap sm:items-end">
+            <form method="GET" action="{{ route('reports.index') }}" class="mb-8 flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:flex-wrap sm:items-end">
                 <div>
-                    <label for="start-date" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('Start Date') }}</label>
-                    <input id="start-date" name="start_date" type="date" value="{{ $startDate->toDateString() }}" class="rounded-md border-slate-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-slate-600">
+                    <label for="start-date" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">{{ __('Start Date') }}</label>
+                    <input id="start-date" name="start_date" type="date" value="{{ $startDate->toDateString() }}" class="rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
                 </div>
                 <div>
-                    <label for="end-date" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('End Date') }}</label>
-                    <input id="end-date" name="end_date" type="date" value="{{ $endDate->toDateString() }}" min="{{ $startDate->toDateString() }}" class="rounded-md border-slate-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-slate-600">
+                    <label for="end-date" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">{{ __('End Date') }}</label>
+                    <input id="end-date" name="end_date" type="date" value="{{ $endDate->toDateString() }}" min="{{ $startDate->toDateString() }}" class="rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
                 </div>
-                <button type="submit" class="inline-flex items-center justify-center rounded bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-800">
+                <button type="submit" class="inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
                     {{ __('Generate') }}
                 </button>
             </form>
 
             <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                <section class="rounded-lg bg-slate-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
-                    <h3 class="text-sm font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Total Bookings') }}</h3>
-                    <p class="mt-3 text-2xl font-bold tabular-nums text-slate-800 dark:text-slate-100">{{ number_format($totalBookings) }}</p>
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Bookings') }}</h3>
+                    <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">{{ number_format($totalBookings) }}</p>
                 </section>
 
-                <section class="rounded-lg bg-slate-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
-                    <h3 class="text-sm font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Total Revenue') }}</h3>
-                    <p class="mt-3 text-2xl font-bold tabular-nums text-slate-800 dark:text-slate-100">PHP {{ number_format($totalRevenue, 2) }}</p>
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Revenue') }}</h3>
+                    <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">PHP {{ number_format($totalRevenue, 2) }}</p>
                 </section>
 
-                <section class="rounded-lg bg-slate-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
-                    <h3 class="text-sm font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Average Trip Value') }}</h3>
-                    <p class="mt-3 text-2xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Average Trip Value') }}</h3>
+                    <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">
                         {{ $averageTripValue === null ? __('N/A') : 'PHP '.number_format($averageTripValue, 2) }}
                     </p>
                 </section>
 
-                <section class="rounded-lg bg-slate-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
-                    <h3 class="text-sm font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Most Rented Car') }}</h3>
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Most Rented Car') }}</h3>
                     @if ($mostBookedCar)
-                        <p class="mt-3 text-2xl font-bold text-slate-800 dark:text-slate-100">{{ $mostBookedCar->make }} {{ $mostBookedCar->model }}</p>
-                        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ __('Plate: :plate', ['plate' => $mostBookedCar->plate_number]) }}</p>
+                        <p class="mt-3 text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{ $mostBookedCar->make }} {{ $mostBookedCar->model }}</p>
+                        <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{{ __('Plate: :plate', ['plate' => $mostBookedCar->plate_number]) }}</p>
                     @else
-                        <p class="mt-3 text-2xl font-bold text-slate-400 dark:text-slate-500">{{ __('N/A') }}</p>
+                        <p class="mt-3 text-2xl font-bold text-neutral-500 dark:text-neutral-400">{{ __('N/A') }}</p>
                     @endif
                 </section>
             </div>
@@ -74,48 +74,48 @@
             @endphp
 
             <div class="mt-8 grid gap-6 lg:grid-cols-2">
-                <section class="rounded-lg bg-slate-50 p-6 shadow-sm dark:bg-slate-800">
-                    <h3 class="mb-4 text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Booking Status Breakdown') }}</h3>
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="mb-4 text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Booking Status Breakdown') }}</h3>
                     <div class="relative h-80">
                         <canvas id="booking-status-chart" role="img" aria-label="{{ __('Pie chart showing booking status breakdown') }}"></canvas>
                     </div>
                 </section>
-                <section class="rounded-lg bg-slate-50 p-6 shadow-sm dark:bg-slate-800">
-                    <h3 class="mb-4 text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Most Rented Cars') }}</h3>
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="mb-4 text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Most Rented Cars') }}</h3>
                     <div class="relative h-80">
                         <canvas id="bookings-per-car-chart" role="img" aria-label="{{ __('Bar chart showing rentals per car') }}"></canvas>
                     </div>
                 </section>
             </div>
 
-            <section class="mt-8 overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 shadow-sm">
-                <div class="border-b border-slate-300 dark:border-slate-600 px-6 py-4">
-                    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">{{ __('Car Performance Breakdown') }}</h3>
+            <section class="mt-8 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+                <div class="border-b border-neutral-200 bg-neutral-50 px-6 py-4 dark:border-neutral-800 dark:bg-neutral-800/50">
+                    <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Car Performance Breakdown') }}</h3>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
-                        <thead class="bg-slate-100 dark:bg-slate-700">
+                    <table class="min-w-full divide-y divide-neutral-200 dark:divide-neutral-800">
+                        <thead class="bg-neutral-50 dark:bg-neutral-800">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Car Name') }}</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Total Trips') }}</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Total Hours') }}</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Total Revenue') }}</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Car Name') }}</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Total Trips') }}</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Total Hours') }}</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Total Revenue') }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <tbody class="divide-y divide-neutral-200 bg-white dark:divide-neutral-800 dark:bg-neutral-900">
                             @forelse ($carPerformance as $performance)
                                 <tr>
-                                    <td class="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-800 dark:text-slate-100">
+                                    <td class="whitespace-nowrap px-6 py-4 text-sm font-medium text-neutral-800 dark:text-neutral-100">
                                         {{ $performance->car->make }} {{ $performance->car->model }}
-                                        <span class="ml-1 text-slate-500 dark:text-slate-400">({{ $performance->car->plate_number }})</span>
+                                        <span class="ml-1 text-neutral-500 dark:text-neutral-400">({{ $performance->car->plate_number }})</span>
                                     </td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-slate-700 dark:text-slate-200">{{ number_format($performance->total_trips) }}</td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-slate-700 dark:text-slate-200">{{ number_format($performance->total_hours_rented, 2) }}</td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-slate-700 dark:text-slate-200">PHP {{ number_format($performance->total_revenue, 2) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">{{ number_format($performance->total_trips) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">{{ number_format($performance->total_hours_rented, 2) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">PHP {{ number_format($performance->total_revenue, 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                    <td colspan="4" class="px-6 py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
                                         {{ __('No finished bookings found.') }}
                                     </td>
                                 </tr>
@@ -131,8 +131,8 @@
     <script>
         const bookingsPerCarCanvas = document.querySelector('#bookings-per-car-chart');
         const bookingStatusCanvas = document.querySelector('#booking-status-chart');
-        const chartTextColor = document.documentElement.classList.contains('dark') ? '#e2e8f0' : '#334155';
-        const chartGridColor = document.documentElement.classList.contains('dark') ? '#475569' : '#e2e8f0';
+        const chartTextColor = document.documentElement.classList.contains('dark') ? '#e5e5e5' : '#404040';
+        const chartGridColor = document.documentElement.classList.contains('dark') ? '#404040' : '#e5e5e5';
 
         const bookingStatusChart = new Chart(bookingStatusCanvas, {
             type: 'pie',

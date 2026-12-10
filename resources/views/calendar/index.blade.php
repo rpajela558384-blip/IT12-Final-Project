@@ -3,11 +3,11 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 class="text-xl font-semibold leading-tight text-slate-700 dark:text-slate-100">{{ __('Calendar') }}</h2>
             <div class="flex items-center justify-between gap-3">
-                <a href="{{ route('calendar.index', ['month' => $previousMonth->month, 'year' => $previousMonth->year]) }}" aria-label="{{ __('Previous Month') }}" class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                <a href="{{ route('calendar.index', ['month' => $previousMonth->month, 'year' => $previousMonth->year]) }}" aria-label="{{ __('Previous Month') }}" class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                     &lt;
                 </a>
                 <span class="min-w-28 text-center font-semibold text-slate-800 dark:text-slate-100">{{ $monthLabel }}</span>
-                <a href="{{ route('calendar.index', ['month' => $nextMonth->month, 'year' => $nextMonth->year]) }}" aria-label="{{ __('Next Month') }}" class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                <a href="{{ route('calendar.index', ['month' => $nextMonth->month, 'year' => $nextMonth->year]) }}" aria-label="{{ __('Next Month') }}" class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                     &gt;
                 </a>
             </div>
@@ -16,22 +16,22 @@
 
     <div class="py-8 sm:py-12">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="overflow-hidden rounded-lg shadow-sm">
+            <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 shadow-sm dark:border-neutral-800 dark:bg-neutral-800">
                 <div class="w-full">
-                    <div class="grid grid-cols-7 gap-px bg-slate-300 dark:bg-slate-700">
+                    <div class="grid grid-cols-7 gap-px bg-neutral-200 dark:bg-neutral-800">
                         @foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $weekday)
-                            <div class="bg-slate-200 dark:bg-slate-900 px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200 sm:px-2 sm:py-3 sm:text-sm">
+                            <div class="bg-neutral-100 dark:bg-neutral-900 px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-neutral-700 dark:text-neutral-300 sm:px-2 sm:py-3 sm:text-sm">
                                 {{ __($weekday) }}
                             </div>
                         @endforeach
 
                         @for ($blankDay = 0; $blankDay < $startDayOfWeek; $blankDay++)
-                            <div class="min-h-20 bg-slate-50 dark:bg-slate-800 sm:min-h-[120px]" aria-hidden="true"></div>
+                            <div class="min-h-20 bg-white dark:bg-neutral-900 sm:min-h-[120px]" aria-hidden="true"></div>
                         @endfor
 
                         @for ($day = 1; $day <= $daysInMonth; $day++)
-                            <div class="min-h-20 bg-slate-50 dark:bg-slate-800 p-1 sm:min-h-[120px] sm:p-2">
-                                <div class="mb-1 text-right text-xs font-semibold text-slate-700 dark:text-slate-100 sm:mb-2 sm:text-sm">
+                            <div class="min-h-20 bg-white dark:bg-neutral-900 p-1 sm:min-h-[120px] sm:p-2">
+                                <div class="mb-1 text-right text-xs font-semibold tabular-nums text-neutral-700 dark:text-neutral-100 sm:mb-2 sm:text-sm">
                                     {{ $day }}
                                 </div>
 

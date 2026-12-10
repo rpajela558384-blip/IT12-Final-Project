@@ -32,11 +32,29 @@ class Booking extends Model
     {
         $now = now();
 
-        static::where('status', 'Upcoming')
+        // 1. Handle Upcoming -> Ongoing (with conflict checks)
+        $upcomingBookings = static::where('status', 'Upcoming')
             ->where('start_datetime', '<', $now)
-            ->where('end_datetime', '>', $now)
-            ->update(['status' => 'Ongoing']);
+            ->get();
 
+        foreach ($upcomingBookings as $booking) {
+            // Check if the car is already in use by an Ongoing or Overdue booking
+            $carInUse = static::where('car_id', $booking->car_id)
+                ->where('id', '!=', $booking->id)
+                ->whereIn('status', ['Ongoing', 'Overdue'])
+                ->exists();
+
+            // Check if the car is manually set to Unavailable
+            $carUnavailable = $booking->car->status === 'Unavailable';
+
+            if ($carInUse || $carUnavailable) {
+                $booking->update(['status' => 'Needs Attention']);
+            } else {
+                $booking->update(['status' => 'Ongoing']);
+            }
+        }
+
+        // 2. Handle Ongoing/Upcoming -> Overdue
         static::whereIn('status', ['Ongoing', 'Upcoming'])
             ->where('end_datetime', '<', $now)
             ->update(['status' => 'Overdue']);
