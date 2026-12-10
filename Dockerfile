@@ -70,4 +70,4 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions \
 EXPOSE 10000
 
 # Run migrations, seed, and start Apache (Runs at startup, not build)
-CMD php artisan migrate:fresh --seed --force && apache2-foreground
+CMD php artisan migrate --force && php artisan db:seed --force && apache2-foreground
