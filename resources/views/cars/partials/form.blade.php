@@ -31,6 +31,6 @@
 
 <div>
     <x-input-label for="seats" :value="__('Seats')" />
-    <x-text-input id="seats" name="seats" type="number" min="1" class="mt-1 block w-full" :value="old('seats', $car->seats ?? '')" required />
+    <x-text-input id="seats" name="seats" type="number" min="1" max="18" class="mt-1 block w-full" :value="old('seats', $car->seats ?? '')" required />
     <x-input-error :messages="$errors->get('seats')" class="mt-2" />
 </div>

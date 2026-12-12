@@ -206,7 +206,7 @@ class CarController extends Controller
             'model' => ['required', 'string', 'max:255'],
             'plate_number' => ['required', 'string', 'max:255', 'unique:cars,plate_number'],
             'transmission' => ['required', 'in:Automatic,Manual'],
-            'seats' => ['required', 'integer', 'min:1'],
+            'seats' => ['required', 'integer', 'min:1', 'max:18'],
         ]);
 
         DB::transaction(function () use ($validated): void {
