@@ -2,14 +2,19 @@
     <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
             <h2 class="text-xl font-semibold leading-tight text-neutral-800 dark:text-neutral-100">{{ __('Reports') }}</h2>
-            <a href="{{ route('reports.pdf') }}" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950">
+            <button type="button" onclick="exportReportPdf()" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950">
                 {{ __('Export to PDF') }}
-            </a>
+            </button>
         </div>
     </x-slot>
 
     <div class="py-12">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <form id="report-pdf-form" method="POST" action="{{ route('reports.pdf') }}" class="hidden">
+                    @csrf
+                    <input type="hidden" name="pie_chart_image" id="pie_chart_image">
+                    <input type="hidden" name="bar_chart_image" id="bar_chart_image">
+                </form>
             <form method="GET" action="{{ route('reports.index') }}" class="mb-8 flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:flex-wrap sm:items-end">
                 <div>
                     <label for="start-date" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">{{ __('Start Date') }}</label>
@@ -148,6 +153,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 plugins: {
                     legend: {
                         position: 'bottom',
@@ -172,6 +178,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 color: chartTextColor,
                 scales: {
                     x: {
@@ -200,5 +207,11 @@
             });
             bookingsPerCarChart.update();
         });
+
+        function exportReportPdf() {
+            document.getElementById('pie_chart_image').value = bookingStatusChart.toBase64Image();
+            document.getElementById('bar_chart_image').value = bookingsPerCarChart.toBase64Image();
+            document.getElementById('report-pdf-form').submit();
+        }
     </script>
 </x-app-layout>

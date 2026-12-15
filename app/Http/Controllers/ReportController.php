@@ -30,10 +30,14 @@ class ReportController extends Controller
         return view('reports.index', $this->reportData($startDate, $endDate));
     }
 
-    public function downloadPdf(): Response
+    public function downloadPdf(Request $request): Response
     {
-        return PDF::loadView('reports.pdf', $this->reportData())
-            ->download('booking-report.pdf');
+        $data = $this->reportData();
+        $data['pieChartImage'] = $request->input('pie_chart_image');
+        $data['barChartImage'] = $request->input('bar_chart_image');
+
+        return PDF::loadView('reports.pdf', $data)
+            ->download('NAIRUD_Operational_Report_'.now()->format('Y-m-d').'.pdf');
     }
 
     private function reportData(?Carbon $startDate = null, ?Carbon $endDate = null): array

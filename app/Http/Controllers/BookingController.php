@@ -320,7 +320,7 @@ class BookingController extends Controller
             + (! $booking->is_waived ? (float) ($booking->extra_charge_computed ?? 0) : 0);
 
         return Pdf::loadView('bookings.pdf', compact('booking', 'totalPrice'))
-            ->download('booking-receipt-'.$booking->id.'.pdf');
+            ->download('NAIRUD_Booking_Receipt_'.$booking->id.'.pdf');
     }
 
     public function start(Request $request, Booking $booking): RedirectResponse

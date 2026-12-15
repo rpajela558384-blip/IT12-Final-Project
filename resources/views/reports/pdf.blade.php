@@ -92,5 +92,21 @@
             @endforelse
         </tbody>
     </table>
+            </tbody>
+    </table>
+
+    @if(!empty($pieChartImage))
+        <h2>{{ __('Booking Status Breakdown') }}</h2>
+        <div>
+            <img src="{{ $pieChartImage }}" style="width: 300px;">
+        </div>
+    @endif
+
+    @if(!empty($barChartImage))
+        <h2>{{ __('Most Rented Cars') }}</h2>
+        <div>
+            <img src="{{ $barChartImage }}" style="width: 400px;">
+        </div>
+    @endif
 </body>
 </html>
