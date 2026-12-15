@@ -181,9 +181,7 @@ class BookingController extends Controller
             if ($validated['destination_type'] === 'Custom') {
                 $customRate = $validated['custom_rate'];
                 $rateType = $validated['rate_type'];
-                $baseRate = $rateType === 'Fixed'
-                    ? 0
-                    : (float) $customRate * ceil($totalHours / 12);
+                $baseRate = 0;
             } else {
                 $baseRate = $rateInputsChanged
                     ? $this->calculateBaseRate(
@@ -316,7 +314,8 @@ class BookingController extends Controller
     public function downloadPdf(Booking $booking)
     {
         $booking->load('car');
-        $totalPrice = (float) $booking->base_rate
+
+        $totalPrice = (float) ($booking->custom_rate ?? $booking->base_rate)
             + (! $booking->is_waived ? (float) ($booking->extra_charge_computed ?? 0) : 0);
 
         return Pdf::loadView('bookings.pdf', compact('booking', 'totalPrice'))
@@ -525,6 +524,7 @@ class BookingController extends Controller
     public function finish(Request $request, Booking $booking): RedirectResponse
     {
         $validated = $request->validate([
+            'actual_return_datetime' => ['required', 'date'],
             'car_status' => ['required', Rule::in(['Available', 'Unavailable'])],
             'unavailable_reason' => [
                 'nullable',
@@ -547,7 +547,7 @@ class BookingController extends Controller
             $car = Car::query()
                 ->lockForUpdate()
                 ->findOrFail($booking->car_id);
-            $actualReturn = now();
+            $actualReturn = Carbon::parse($validated['actual_return_datetime']);
             $bookingUpdates = [
                 'actual_return_datetime' => $actualReturn,
                 'status' => 'Finished',

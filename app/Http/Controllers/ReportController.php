@@ -50,7 +50,16 @@ class ReportController extends Controller
         $finishedBookings = $bookingsInRange()
             ->where('status', 'Finished')
             ->with('car:id,make,model,plate_number')
-            ->get(['id', 'car_id', 'start_datetime', 'end_datetime', 'base_rate', 'custom_rate']);
+            ->get([
+                'id',
+                'car_id',
+                'start_datetime',
+                'end_datetime',
+                'base_rate',
+                'custom_rate',
+                'extra_charge_computed',
+                'is_waived',
+            ]);
         $bookingStatusBreakdown = $bookingsInRange()
             ->select('status')
             ->selectRaw('COUNT(*) as total')
@@ -64,7 +73,8 @@ class ReportController extends Controller
 
         $totalBookings = $finishedBookings->count();
         $totalRevenue = round((float) $finishedBookings->sum(
-            static fn (Booking $booking): float => (float) $booking->base_rate + (float) ($booking->custom_rate ?? 0),
+            static fn (Booking $booking): float => (float) ($booking->custom_rate ?? $booking->base_rate)
+                + ($booking->is_waived ? 0 : (float) ($booking->extra_charge_computed ?? 0)),
         ), 2);
         $averageTripValue = $totalBookings === 0
             ? null
@@ -78,7 +88,8 @@ class ReportController extends Controller
             ->map(static function ($bookings) use ($durationInHours): object {
                 $totalTrips = $bookings->count();
                 $totalRevenue = (float) $bookings->sum(
-                    static fn (Booking $booking): float => (float) $booking->base_rate + (float) ($booking->custom_rate ?? 0),
+                    static fn (Booking $booking): float => (float) ($booking->custom_rate ?? $booking->base_rate)
+                        + ($booking->is_waived ? 0 : (float) ($booking->extra_charge_computed ?? 0)),
                 );
                 $totalHoursRented = (float) $bookings->sum($durationInHours);
 

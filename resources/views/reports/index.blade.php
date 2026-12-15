@@ -31,13 +31,14 @@
 
             <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
-                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Bookings') }}</h3>
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Finished Bookings') }}</h3>
                     <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">{{ number_format($totalBookings) }}</p>
                 </section>
 
                 <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
                     <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Revenue') }}</h3>
                     <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">PHP {{ number_format($totalRevenue, 2) }}</p>
+                    <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Late fees included.') }}</p>
                 </section>
 
                 <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
@@ -45,6 +46,7 @@
                     <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">
                         {{ $averageTripValue === null ? __('N/A') : 'PHP '.number_format($averageTripValue, 2) }}
                     </p>
+                    <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Per completed booking.') }}</p>
                 </section>
 
                 <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">

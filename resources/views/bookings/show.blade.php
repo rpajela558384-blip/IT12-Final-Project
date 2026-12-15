@@ -119,7 +119,7 @@
                     <div class="border-t border-neutral-200 pt-5 sm:col-span-2 dark:border-neutral-700">
                         <dt class="text-base font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Total Charge') }}</dt>
                         <dd class="mt-1 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">
-                            PHP {{ number_format((float) $booking->base_rate + (! $booking->is_waived ? (float) ($booking->extra_charge_computed ?? 0) : 0), 2) }}
+                            PHP {{ number_format((float) ($booking->custom_rate ?? $booking->base_rate) + (! $booking->is_waived ? (float) ($booking->extra_charge_computed ?? 0) : 0), 2) }}
                         </dd>
                     </div>
                 </dl>
