@@ -15,7 +15,7 @@
                     </p>
                 @endif
 
-                <form method="POST" action="{{ route('bookings.store') }}" enctype="multipart/form-data" data-booking-quote data-quote-url="{{ route('bookings.quote') }}" class="space-y-6 [&_label]:text-neutral-700 dark:[&_label]:text-neutral-300 [&_input]:!border-neutral-300 [&_input]:!bg-white [&_input]:!text-neutral-800 [&_select]:!border-neutral-300 [&_select]:!bg-white [&_select]:!text-neutral-800 [&_input:focus]:!border-emerald-600 [&_input:focus]:!ring-emerald-600 [&_select:focus]:!border-emerald-600 [&_select:focus]:!ring-emerald-600 dark:[&_input]:!border-neutral-700 dark:[&_input]:!bg-neutral-800 dark:[&_input]:!text-neutral-100 dark:[&_select]:!border-neutral-700 dark:[&_select]:!bg-neutral-800 dark:[&_select]:!text-neutral-100"
+                <form method="POST" action="{{ route('bookings.store') }}" enctype="multipart/form-data" data-booking-quote data-quote-url="{{ route('bookings.quote') }}" data-customer-lookup-url="{{ route('customers.lookup') }}" class="space-y-6 [&_label]:text-neutral-700 dark:[&_label]:text-neutral-300 [&_input]:!border-neutral-300 [&_input]:!bg-white [&_input]:!text-neutral-800 [&_select]:!border-neutral-300 [&_select]:!bg-white [&_select]:!text-neutral-800 [&_input:focus]:!border-emerald-600 [&_input:focus]:!ring-emerald-600 [&_select:focus]:!border-emerald-600 [&_select:focus]:!ring-emerald-600 dark:[&_input]:!border-neutral-700 dark:[&_input]:!bg-neutral-800 dark:[&_input]:!text-neutral-100 dark:[&_select]:!border-neutral-700 dark:[&_select]:!bg-neutral-800 dark:[&_select]:!text-neutral-100"
                     x-data="{ rentalType: @js(old('rental_type', 'Self-Drive')), destinationType: @js(old('destination_type', '')), rateType: @js(old('rate_type', old('destination_type') === 'Other' ? 'Fixed' : 'Standard')), selectedCarId: @js((string) old('car_id', '')), carDetails: @js($cars->mapWithKeys(fn ($car) => [(string) $car->id => ['seats' => $car->seats, 'transmission' => $car->transmission, 'fuel_type' => $car->fuel_type, 'year' => $car->year, 'color' => $car->color, 'plate_number' => $car->plate_number]])->all()) }"
                     x-effect="if (destinationType === 'Other') { if (rateType === 'Standard') rateType = 'Fixed' } else { rateType = 'Standard' }">
                     @csrf
@@ -44,10 +44,28 @@
                         </div>
                     </div>
 
+                    <section class="space-y-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-700 dark:bg-neutral-800/60">
+                        <div>
+                            <x-input-label for="customer_lookup" :value="__('Find Existing Customer')" />
+                            <input id="customer_lookup" type="search" autocomplete="off" placeholder="{{ __('Search name, contact, or ID number') }}" value="{{ old('customer_lookup') }}" class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" aria-controls="customer-lookup-results" aria-expanded="false" />
+                            <input id="customer_id" type="hidden" name="customer_id" value="{{ old('customer_id', $selectedCustomerData['id'] ?? '') }}" />
+                            <x-input-error :messages="$errors->get('customer_id')" class="mt-2" />
+                            <div id="customer-lookup-results" role="listbox" class="mt-1 hidden max-h-60 overflow-y-auto rounded-md border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900" aria-live="polite"></div>
+                        </div>
+                        <button id="customer-new-button" type="button" class="hidden rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800">
+                            {{ __('New Customer') }}
+                        </button>
+                        <div id="customer-history-panel" hidden class="hidden grid grid-cols-1 gap-3 border-t border-neutral-200 pt-3 text-sm sm:grid-cols-3 dark:border-neutral-700">
+                            <p><span class="font-medium">{{ __('Total bookings') }}:</span> <span data-customer-booking-count></span></p>
+                            <p><span class="font-medium">{{ __('Last booking') }}:</span> <span data-customer-last-booking></span></p>
+                            <p><span class="font-medium">{{ __('Outstanding balance') }}:</span> <span data-customer-outstanding></span></p>
+                        </div>
+                    </section>
+
                     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                         <div>
                             <x-input-label for="id_type" :value="__('ID Type')" />
-                            <select id="id_type" name="id_type" class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" required>
+                            <select id="id_type" name="id_type" class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
                                 <option value="">{{ __('Select ID type') }}</option>
                                 @foreach (['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'] as $idType)
                                     <option value="{{ $idType }}" @selected(old('id_type') === $idType)>{{ __($idType) }}</option>
@@ -57,7 +75,7 @@
                         </div>
                         <div>
                             <x-input-label for="id_number" :value="__('ID Number')" />
-                            <x-text-input id="id_number" name="id_number" type="text" maxlength="100" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('id_number')" required />
+                            <x-text-input id="id_number" name="id_number" type="text" maxlength="100" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('id_number')" />
                             <x-input-error :messages="$errors->get('id_number')" class="mt-2" />
                         </div>
                     </div>
@@ -261,6 +279,157 @@
                             input.addEventListener('change', scheduleQuote);
                         });
                         scheduleQuote();
+                    })();
+                </script>
+                <script>
+                    (() => {
+                        const form = document.querySelector('[data-booking-quote]');
+                        if (!form) return;
+
+                        const search = form.querySelector('#customer_lookup');
+                        const customerId = form.querySelector('#customer_id');
+                        const results = form.querySelector('#customer-lookup-results');
+                        const newCustomerButton = form.querySelector('#customer-new-button');
+                        const history = form.querySelector('#customer-history-panel');
+                        const name = form.querySelector('#customer_name');
+                        const contact = form.querySelector('#customer_contact');
+                        const idType = form.querySelector('#id_type');
+                        const idNumber = form.querySelector('#id_number');
+                        const bookingCount = history.querySelector('[data-customer-booking-count]');
+                        const lastBooking = history.querySelector('[data-customer-last-booking]');
+                        const outstanding = history.querySelector('[data-customer-outstanding]');
+                        const initialCustomer = @js($selectedCustomerData);
+                        let timer;
+                        let requestId = 0;
+
+                        function setVisible(element, visible) {
+                            element.hidden = !visible;
+                            element.classList.toggle('hidden', !visible);
+                        }
+
+                        function setCustomerFieldsReadOnly(readOnly) {
+                            name.readOnly = readOnly;
+                            contact.readOnly = readOnly;
+                            idNumber.readOnly = readOnly;
+                            idType.disabled = readOnly;
+                        }
+
+                        function showMessage(message) {
+                            results.replaceChildren();
+                            const item = document.createElement('p');
+                            item.className = 'px-4 py-3 text-sm text-neutral-600 dark:text-neutral-300';
+                            item.textContent = message;
+                            results.append(item);
+                            setVisible(results, true);
+                            search.setAttribute('aria-expanded', 'true');
+                        }
+
+                        function showCustomerResults(customers) {
+                            results.replaceChildren();
+                            if (customers.length === 0) {
+                                showMessage('No matching customers found.');
+                                return;
+                            }
+
+                            customers.forEach((customer) => {
+                                const option = document.createElement('button');
+                                option.type = 'button';
+                                option.setAttribute('role', 'option');
+                                option.className = 'block w-full border-b border-neutral-100 px-4 py-3 text-left last:border-0 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none dark:border-neutral-800 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800';
+                                const title = document.createElement('span');
+                                title.className = 'block text-sm font-medium text-neutral-800 dark:text-neutral-100';
+                                title.textContent = customer.name;
+                                const detail = document.createElement('span');
+                                detail.className = 'block text-xs text-neutral-600 dark:text-neutral-400';
+                                detail.textContent = `${customer.contact}${customer.id_number ? ` · ${customer.id_number}` : ''}`;
+                                option.append(title, detail);
+                                option.addEventListener('click', () => selectCustomer(customer));
+                                results.append(option);
+                            });
+                            setVisible(results, true);
+                            search.setAttribute('aria-expanded', 'true');
+                        }
+
+                        function selectCustomer(customer) {
+                            customerId.value = customer.id;
+                            search.value = `${customer.name} — ${customer.contact}`;
+                            name.value = customer.name;
+                            contact.value = customer.contact;
+                            idType.value = customer.id_type || '';
+                            idNumber.value = customer.id_number || '';
+                            setCustomerFieldsReadOnly(true);
+                            setVisible(newCustomerButton, true);
+                            bookingCount.textContent = customer.booking_count;
+                            lastBooking.textContent = customer.last_booking_date
+                                ? new Date(`${customer.last_booking_date}T00:00:00`).toLocaleDateString()
+                                : 'No previous bookings';
+                            outstanding.textContent = `PHP ${Number(customer.outstanding_balance).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                            setVisible(history, true);
+                            setVisible(results, false);
+                            results.replaceChildren();
+                            search.setAttribute('aria-expanded', 'false');
+                        }
+
+                        search.addEventListener('input', () => {
+                            requestId += 1;
+                            const currentRequestId = requestId;
+                            clearTimeout(timer);
+                            const hadSelectedCustomer = customerId.value !== '';
+                            customerId.value = '';
+                            if (hadSelectedCustomer) {
+                                name.value = '';
+                                contact.value = '';
+                                idType.value = '';
+                                idNumber.value = '';
+                            }
+                            setCustomerFieldsReadOnly(false);
+                            setVisible(newCustomerButton, false);
+                            setVisible(history, false);
+                            setVisible(results, false);
+                            results.replaceChildren();
+                            search.setAttribute('aria-expanded', 'false');
+
+                            const query = search.value.trim();
+                            if (query.length < 2) return;
+
+                            timer = setTimeout(async () => {
+                                try {
+                                    const response = await fetch(`${form.dataset.customerLookupUrl}?search=${encodeURIComponent(query)}`, {
+                                        headers: { Accept: 'application/json' },
+                                    });
+                                    const data = await response.json();
+                                    if (currentRequestId !== requestId) return;
+                                    if (!response.ok) {
+                                        showMessage(data.message || 'Unable to search customers.');
+                                        return;
+                                    }
+                                    showCustomerResults(data);
+                                } catch {
+                                    if (currentRequestId === requestId) {
+                                        showMessage('Unable to search customers. Please try again.');
+                                    }
+                                }
+                            }, 250);
+                        });
+
+                        newCustomerButton.addEventListener('click', () => {
+                            requestId += 1;
+                            customerId.value = '';
+                            search.value = '';
+                            name.value = '';
+                            contact.value = '';
+                            idType.value = '';
+                            idNumber.value = '';
+                            setCustomerFieldsReadOnly(false);
+                            setVisible(newCustomerButton, false);
+                            setVisible(history, false);
+                            setVisible(results, false);
+                            results.replaceChildren();
+                            search.setAttribute('aria-expanded', 'false');
+                            name.focus();
+                        });
+
+                        if (initialCustomer) selectCustomer(initialCustomer);
                     })();
                 </script>
             </div>

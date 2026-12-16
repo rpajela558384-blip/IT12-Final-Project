@@ -96,5 +96,13 @@
                 </main>
             </div>
         </div>
+        <x-confirm-modal />
+        <script>
+            window.openConfirm = function ({ title, message, onConfirm }) {
+                window.dispatchEvent(new CustomEvent('open-confirm', {
+                    detail: { title, message, onConfirm }
+                }));
+            };
+        </script>
     </body>
 </html>

@@ -92,6 +92,8 @@
                 <th>{{ __('Car Make/Model') }}</th>
                 <th>{{ __('Total Bookings') }}</th>
                 <th>{{ __('Total Booking Hours') }}</th>
+                <th>{{ __('Collected') }}</th>
+                <th>{{ __('Outstanding') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -100,10 +102,12 @@
                     <td>{{ $bookingSummary->car->make }} {{ $bookingSummary->car->model }} ({{ $bookingSummary->car->plate_number }})</td>
                     <td>{{ number_format($bookingSummary->total_bookings) }}</td>
                     <td>{{ number_format($bookingSummary->total_booking_hours, 2) }}</td>
+                    <td>PHP {{ number_format($bookingSummary->total_collected, 2) }}</td>
+                    <td>PHP {{ number_format($bookingSummary->total_outstanding, 2) }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="3">{{ __('No finished bookings found.') }}</td>
+                    <td colspan="5">{{ __('No finished bookings found.') }}</td>
                 </tr>
             @endforelse
         </tbody>

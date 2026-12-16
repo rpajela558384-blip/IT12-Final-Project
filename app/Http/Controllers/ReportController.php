@@ -42,6 +42,10 @@ class ReportController extends Controller
             ->where('status', 'Finished')
             ->with('car:id,make,model,plate_number')
             ->withSum('payments as amount_paid', 'amount')
+            ->withSum([
+                'payments as collected_in_range' => fn ($query) => $query
+                    ->whereBetween('paid_at', [$startDate, $endDate]),
+            ], 'amount')
             ->get([
                 'id',
                 'car_id',
@@ -97,12 +101,26 @@ class ReportController extends Controller
                         + ($booking->is_waived ? 0 : (float) ($booking->extra_charge_computed ?? 0)),
                 );
                 $totalHoursRented = (float) $bookings->sum($durationInHours);
+                $totalCollectedCents = (int) $bookings->sum(
+                    static fn (Booking $booking): int => (int) round((float) ($booking->collected_in_range ?? 0) * 100),
+                );
+                $totalOutstandingCents = (int) $bookings->sum(static function (Booking $booking): int {
+                    $chargeCents = (int) round((float) $booking->base_rate * 100)
+                        + ($booking->is_waived
+                            ? 0
+                            : (int) round((float) ($booking->extra_charge_computed ?? 0) * 100));
+                    $amountPaidCents = (int) round((float) ($booking->amount_paid ?? 0) * 100);
+
+                    return max(0, $chargeCents - $amountPaidCents);
+                });
 
                 return (object) [
                     'car' => $bookings->first()->car,
                     'total_trips' => $totalTrips,
                     'total_revenue' => round($totalRevenue, 2),
                     'total_hours_rented' => round($totalHoursRented, 2),
+                    'total_collected' => $totalCollectedCents / 100,
+                    'total_outstanding' => $totalOutstandingCents / 100,
                     'total_bookings' => $totalTrips,
                     'total_booking_hours' => round($totalHoursRented, 2),
                 ];

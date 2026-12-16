@@ -69,6 +69,10 @@
             <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 16.5h16l-1.6-6.2a2 2 0 0 0-1.9-1.5H7.5a2 2 0 0 0-1.9 1.5L4 16.5Z" stroke-width="1.8" stroke-linejoin="round" /><path d="M3 16.5v3h3v-2h12v2h3v-3M7 13h.01M17 13h.01" stroke-width="1.8" stroke-linecap="round" /></svg>
             <span :class="sidebarCollapsed ? 'md:hidden' : ''">{{ __('Cars') }}</span>
         </a>
+        <a href="{{ route('customers.index') }}" aria-label="{{ __('Customers') }}" title="{{ __('Customers') }}" @click="sidebarOpen = false" @class([$navigationLinkClasses, $activeNavigationLinkClasses => request()->routeIs('customers.*')]) :class="sidebarCollapsed ? 'md:justify-center md:px-0' : ''">
+            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke-width="1.8" /><path d="M3.5 20v-1.5A4.5 4.5 0 0 1 8 14h2a4.5 4.5 0 0 1 4.5 4.5V20H3.5ZM16 5.5a3 3 0 0 1 0 5.9m1.5 2.8a4.5 4.5 0 0 1 3 4.3V20h-3.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span :class="sidebarCollapsed ? 'md:hidden' : ''">{{ __('Customers') }}</span>
+        </a>
         @if (Auth::user()->role === 'Admin')
             <a href="{{ route('users.index') }}" aria-label="{{ __('Users') }}" title="{{ __('Users') }}" @click="sidebarOpen = false" @class([$navigationLinkClasses, $activeNavigationLinkClasses => request()->routeIs('users.*')]) :class="sidebarCollapsed ? 'md:justify-center md:px-0' : ''">
                 <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20m13-9a3 3 0 1 0 0-6m3 15v-1.5a4.5 4.5 0 0 0-3.5-4.4" stroke-width="1.8" stroke-linecap="round" /><circle cx="10" cy="8" r="3" stroke-width="1.8" /></svg>

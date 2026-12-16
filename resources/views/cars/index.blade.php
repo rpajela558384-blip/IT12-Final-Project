@@ -98,7 +98,7 @@
                                                     <form method="POST" action="{{ route('cars.enable', $car) }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                                                        <button type="button" data-confirm-title="{{ __('Enable Car?') }}" data-confirm-message="{{ __('Are you sure you want to enable this car?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
                                                             {{ __('Enable') }}
                                                         </button>
                                                     </form>
@@ -113,10 +113,10 @@
                                                     {{ __('Edit') }}
                                                 </a>
                                                 @if ($isAdmin)
-                                                    <form method="POST" action="{{ route('cars.destroy', $car) }}" onsubmit="return confirm('{{ __('Disable this car?') }}')">
+                                                    <form method="POST" action="{{ route('cars.destroy', $car) }}">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="inline-flex items-center rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
+                                                        <button type="button" data-confirm-title="{{ __('Disable Car?') }}" data-confirm-message="{{ __('Are you sure you want to disable this car?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
                                                             {{ __('Disable') }}
                                                         </button>
                                                     </form>

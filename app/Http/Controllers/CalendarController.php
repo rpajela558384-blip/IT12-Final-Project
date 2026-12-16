@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\Car;
+use App\Models\CarUnavailability;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,7 +18,13 @@ class CalendarController extends Controller
         $validated = $request->validate([
             'month' => ['sometimes', 'integer', 'between:1,12'],
             'year' => ['sometimes', 'integer', 'between:1900,2100'],
+            'car_id' => ['nullable', 'integer', 'exists:cars,id'],
         ]);
+        $selectedCarId = $validated['car_id'] ?? null;
+        $cars = Car::query()
+            ->orderBy('make')
+            ->orderBy('model')
+            ->get();
 
         $today = now();
         $startOfMonth = Carbon::create(
@@ -28,11 +36,21 @@ class CalendarController extends Controller
         $startDayOfWeek = $startOfMonth->dayOfWeek;
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
 
-        $bookings = Booking::with('car')
+        $bookingsQuery = Booking::with('car')
             ->whereNotIn('status', ['Finished', 'Cancelled'])
             ->where('start_datetime', '<=', $endOfMonth)
-            ->where('end_datetime', '>=', $startOfMonth)
-            ->get();
+            ->where('end_datetime', '>=', $startOfMonth);
+        $unavailabilitiesQuery = CarUnavailability::with('car')
+            ->whereDate('start_date', '<=', $endOfMonth->toDateString())
+            ->whereDate('end_date', '>=', $startOfMonth->toDateString());
+
+        if ($selectedCarId !== null) {
+            $bookingsQuery->where('car_id', $selectedCarId);
+            $unavailabilitiesQuery->where('car_id', $selectedCarId);
+        }
+
+        $bookings = $bookingsQuery->get();
+        $unavailabilities = $unavailabilitiesQuery->get();
 
         $bookingsByDay = array_fill(1, $daysInMonth, []);
         foreach ($bookings as $booking) {
@@ -58,12 +76,16 @@ class CalendarController extends Controller
 
         return view('calendar.index', compact(
             'bookingsByDay',
+            'cars',
             'daysInMonth',
             'monthLabel',
             'nextMonth',
             'previousMonth',
+            'selectedCarId',
             'startDayOfWeek',
             'startOfMonth',
+            'today',
+            'unavailabilities',
         ));
     }
 }

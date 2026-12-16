@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Car;
 use App\Models\CarRate;
+use App\Models\CarUnavailability;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -210,6 +211,8 @@ class CarController extends Controller
             'fuel_type' => ['required', 'in:Gasoline,Diesel,Hybrid,Electric'],
             'year' => ['nullable', 'integer', 'between:1990,2030'],
             'color' => ['nullable', 'string', 'max:50'],
+            'insurance_expiry' => ['nullable', 'date'],
+            'registration_expiry' => ['nullable', 'date'],
         ]);
 
         DB::transaction(function () use ($validated): void {
@@ -255,8 +258,82 @@ class CarController extends Controller
             ->where('destination_type', 'System')
             ->where('duration_bracket', 'Grace Period')
             ->value('amount') ?? 2;
+        $unavailabilities = $car->unavailabilities()
+            ->orderBy('start_date')
+            ->orderBy('end_date')
+            ->get();
 
-        return view('cars.edit', compact('car', 'lateFeePerHour', 'gracePeriodHours'));
+        return view('cars.edit', compact('car', 'lateFeePerHour', 'gracePeriodHours', 'unavailabilities'));
+    }
+
+    public function storeUnavailability(Request $request, Car $car): RedirectResponse
+    {
+        abort_if($car->is_disabled, 404);
+
+        $validated = $request->validate([
+            'reason' => ['required', Rule::in(['Maintenance', 'Personal Use'])],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($car, $validated): void {
+            $lockedCar = Car::query()
+                ->lockForUpdate()
+                ->findOrFail($car->id);
+            abort_if($lockedCar->is_disabled, 404);
+
+            $hasOverlap = $lockedCar->unavailabilities()
+                ->whereDate('start_date', '<=', $validated['end_date'])
+                ->whereDate('end_date', '>=', $validated['start_date'])
+                ->exists();
+
+            if ($hasOverlap) {
+                throw ValidationException::withMessages([
+                    'start_date' => __('This unavailability window overlaps an existing window.'),
+                ]);
+            }
+
+            $unavailability = $lockedCar->unavailabilities()->create($validated);
+            $this->recordAudit(
+                'Added Car Unavailability',
+                'car_unavailabilities',
+                $unavailability->id,
+                sprintf(
+                    'Added a %s unavailability window for %s from %s to %s.',
+                    $unavailability->reason,
+                    $this->describeCar($lockedCar),
+                    \Carbon\Carbon::parse($unavailability->start_date)->format('M j, Y'),
+                    \Carbon\Carbon::parse($unavailability->end_date)->format('M j, Y'),
+                ),
+            );
+        });
+
+        return back()->with('success', __('Car unavailability window added successfully.'));
+    }
+
+    public function destroyUnavailability(Car $car, CarUnavailability $unavailability): RedirectResponse
+    {
+        abort_if($car->is_disabled || (int) $unavailability->car_id !== (int) $car->id, 404);
+
+        DB::transaction(function () use ($car, $unavailability): void {
+            $unavailability->delete();
+
+            $this->recordAudit(
+                'Deleted Car Unavailability',
+                'car_unavailabilities',
+                $unavailability->id,
+                sprintf(
+                    'Deleted a %s unavailability window for %s from %s to %s.',
+                    $unavailability->reason,
+                    $this->describeCar($car),
+                    \Carbon\Carbon::parse($unavailability->start_date)->format('M j, Y'),
+                    \Carbon\Carbon::parse($unavailability->end_date)->format('M j, Y'),
+                ),
+            );
+        });
+
+        return back()->with('success', __('Car unavailability window deleted successfully.'));
     }
 
     public function update(Request $request, Car $car): RedirectResponse
@@ -281,6 +358,8 @@ class CarController extends Controller
             'fuel_type' => ['required', 'in:Gasoline,Diesel,Hybrid,Electric'],
             'year' => ['nullable', 'integer', 'between:1990,2030'],
             'color' => ['nullable', 'string', 'max:50'],
+            'insurance_expiry' => ['nullable', 'date'],
+            'registration_expiry' => ['nullable', 'date'],
             'status' => ['required', Rule::in(['Available', 'Unavailable'])],
             'unavailable_reason' => [
                 'nullable',
@@ -332,11 +411,19 @@ class CarController extends Controller
                 'fuel_type' => 'fuel type',
                 'year' => 'year',
                 'color' => 'color',
+                'insurance_expiry' => 'insurance expiry',
+                'registration_expiry' => 'registration expiry',
                 'status' => 'status',
                 'unavailable_reason' => 'unavailability reason',
             ];
             foreach ($validated as $field => $newValue) {
                 $oldValue = $car->getAttribute($field);
+                if (in_array($field, ['insurance_expiry', 'registration_expiry'], true)) {
+                    $oldValue = $oldValue === null ? null : $oldValue->format('Y-m-d');
+                    $newValue = $newValue === null
+                        ? null
+                        : \Carbon\Carbon::parse($newValue)->format('Y-m-d');
+                }
                 $oldValue = $oldValue === null ? 'none' : (string) $oldValue;
                 $displayValue = $newValue === null ? 'none' : (string) $newValue;
 

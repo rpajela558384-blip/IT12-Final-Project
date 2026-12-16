@@ -59,3 +59,15 @@
     <x-text-input id="color" name="color" type="text" maxlength="50" class="mt-1 block w-full" :value="old('color', $car->color ?? '')" />
     <x-input-error :messages="$errors->get('color')" class="mt-2" />
 </div>
+
+<div>
+    <x-input-label for="insurance_expiry" :value="__('Insurance Expiry')" />
+    <x-text-input id="insurance_expiry" name="insurance_expiry" type="date" class="mt-1 block w-full" :value="old('insurance_expiry', isset($car->insurance_expiry) ? $car->insurance_expiry->format('Y-m-d') : '')" />
+    <x-input-error :messages="$errors->get('insurance_expiry')" class="mt-2" />
+</div>
+
+<div>
+    <x-input-label for="registration_expiry" :value="__('Registration Expiry')" />
+    <x-text-input id="registration_expiry" name="registration_expiry" type="date" class="mt-1 block w-full" :value="old('registration_expiry', isset($car->registration_expiry) ? $car->registration_expiry->format('Y-m-d') : '')" />
+    <x-input-error :messages="$errors->get('registration_expiry')" class="mt-2" />
+</div>

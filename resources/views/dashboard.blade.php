@@ -52,6 +52,32 @@
                 </a>
             </div>
 
+            <section class="mt-8 rounded-2xl border border-yellow-200 bg-yellow-50/80 p-5 shadow-sm dark:border-yellow-900/70 dark:bg-yellow-950/60">
+                <h3 class="text-lg font-semibold text-yellow-900 dark:text-yellow-100">{{ __('Expiring Soon') }}</h3>
+                @if ($expiringCars->isEmpty())
+                    <p class="mt-2 text-sm text-yellow-800 dark:text-yellow-200">{{ __('No insurance or registration expiries in the next 30 days.') }}</p>
+                @else
+                    <ul class="mt-3 divide-y divide-yellow-200 dark:divide-yellow-900/70">
+                        @foreach ($expiringCars as $car)
+                            @foreach ([
+                                ['type' => __('Insurance'), 'date' => $car->insurance_expiry],
+                                ['type' => __('Registration'), 'date' => $car->registration_expiry],
+                            ] as $expiry)
+                                @if ($expiry['date'] && $expiry['date']->gte($today) && $expiry['date']->lte($expiryWindowEnd))
+                                    <li class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                                        <span class="font-medium text-neutral-800 dark:text-neutral-100">{{ $car->make }} {{ $car->model }} ({{ $car->plate_number }})</span>
+                                        <span class="flex items-center gap-3 text-sm text-yellow-800 dark:text-yellow-200">
+                                            <span>{{ $expiry['type'] }}</span>
+                                            <time class="tabular-nums" datetime="{{ $expiry['date']->toDateString() }}">{{ $expiry['date']->format('M j, Y') }}</time>
+                                        </span>
+                                    </li>
+                                @endif
+                            @endforeach
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+
             <section class="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
                 <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">
                     {{ __('Needs Attention / Overdue Alerts') }}

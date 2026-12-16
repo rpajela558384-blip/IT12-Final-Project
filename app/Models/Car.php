@@ -19,6 +19,13 @@ class Car extends Model
         'fuel_type',
         'year',
         'color',
+        'insurance_expiry',
+        'registration_expiry',
+    ];
+
+    protected $casts = [
+        'insurance_expiry' => 'date',
+        'registration_expiry' => 'date',
     ];
 
     public function bookings(): HasMany
@@ -29,5 +36,10 @@ class Car extends Model
     public function rates(): HasMany
     {
         return $this->hasMany(CarRate::class);
+    }
+
+    public function unavailabilities(): HasMany
+    {
+        return $this->hasMany(CarUnavailability::class);
     }
 }

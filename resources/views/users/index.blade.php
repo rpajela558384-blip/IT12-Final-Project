@@ -128,10 +128,10 @@
                                             <x-secondary-button type="button" @click="editUserOpen = true" class="!border-neutral-300 !bg-white !text-neutral-700 hover:!bg-neutral-100 focus:!ring-emerald-600 dark:!border-neutral-700 dark:!bg-neutral-800 dark:!text-neutral-200 dark:hover:!bg-neutral-700 dark:focus:!ring-offset-neutral-900">{{ __('Edit') }}</x-secondary-button>
 
                                             @if ($user->is_active && (int) $user->id !== (int) Auth::id())
-                                                <form method="POST" action="{{ route('users.destroy', $user) }}" class="flex items-center" onsubmit="return confirm('{{ __('Deactivate this user?') }}')">
+                                                <form method="POST" action="{{ route('users.destroy', $user) }}" class="flex items-center">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="rounded-md bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">
+                                                    <button type="button" data-confirm-title="{{ __('Deactivate User?') }}" data-confirm-message="{{ __('Are you sure you want to deactivate this user?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="rounded-md bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">
                                                         {{ __('Deactivate') }}
                                                     </button>
                                                 </form>
@@ -139,7 +139,7 @@
                                                 <form method="POST" action="{{ route('users.activate', $user) }}" class="flex items-center">
                                                     @csrf
                                                     @method('PATCH')
-                                                    <button type="submit" class="rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                                                    <button type="button" data-confirm-title="{{ __('Activate User?') }}" data-confirm-message="{{ __('Are you sure you want to activate this user?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
                                                         {{ __('Activate') }}
                                                     </button>
                                                 </form>
@@ -172,7 +172,7 @@
                                                         <form method="POST" action="{{ route('users.reset-password', $user) }}">
                                                             @csrf
                                                             @method('PATCH')
-                                                            <x-secondary-button type="submit" class="!border-neutral-300 !bg-white !text-neutral-700 hover:!bg-neutral-100 focus:!ring-emerald-600 dark:!border-neutral-700 dark:!bg-neutral-800 dark:!text-neutral-200 dark:hover:!bg-neutral-700 dark:focus:!ring-offset-neutral-900">{{ __('Reset Password') }}</x-secondary-button>
+                                                            <x-secondary-button type="button" data-confirm-title="{{ __('Reset Password?') }}" data-confirm-message="{{ __('Are you sure you want to reset this user\'s password?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="!border-neutral-300 !bg-white !text-neutral-700 hover:!bg-neutral-100 focus:!ring-emerald-600 dark:!border-neutral-700 dark:!bg-neutral-800 dark:!text-neutral-200 dark:hover:!bg-neutral-700 dark:focus:!ring-offset-neutral-900">{{ __('Reset Password') }}</x-secondary-button>
                                                         </form>
                                                         <div class="flex justify-end gap-3">
                                                             <x-secondary-button type="button" @click="editUserOpen = false" class="!border-neutral-300 !bg-white !text-neutral-700 hover:!bg-neutral-100 focus:!ring-emerald-600 dark:!border-neutral-700 dark:!bg-neutral-800 dark:!text-neutral-200 dark:hover:!bg-neutral-700 dark:focus:!ring-offset-neutral-900">{{ __('Cancel') }}</x-secondary-button>

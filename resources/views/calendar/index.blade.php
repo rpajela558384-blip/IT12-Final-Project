@@ -3,12 +3,15 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 class="text-xl font-semibold leading-tight text-slate-700 dark:text-slate-100">{{ __('Calendar') }}</h2>
             <div class="flex items-center justify-between gap-3">
-                <a href="{{ route('calendar.index', ['month' => $previousMonth->month, 'year' => $previousMonth->year]) }}" aria-label="{{ __('Previous Month') }}" class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                <a href="{{ route('calendar.index', ['month' => $previousMonth->month, 'year' => $previousMonth->year, 'car_id' => $selectedCarId]) }}" aria-label="{{ __('Previous Month') }}" class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                     &lt;
                 </a>
                 <span class="min-w-28 text-center font-semibold text-slate-800 dark:text-slate-100">{{ $monthLabel }}</span>
-                <a href="{{ route('calendar.index', ['month' => $nextMonth->month, 'year' => $nextMonth->year]) }}" aria-label="{{ __('Next Month') }}" class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                <a href="{{ route('calendar.index', ['month' => $nextMonth->month, 'year' => $nextMonth->year, 'car_id' => $selectedCarId]) }}" aria-label="{{ __('Next Month') }}" class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                     &gt;
+                </a>
+                <a href="{{ route('calendar.index', ['month' => $today->month, 'year' => $today->year, 'car_id' => $selectedCarId]) }}" class="rounded border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-emerald-600 dark:text-emerald-200 dark:hover:bg-emerald-950/60">
+                    {{ __('Today') }}
                 </a>
             </div>
         </div>
@@ -16,6 +19,20 @@
 
     <div class="py-8 sm:py-12">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <form method="GET" action="{{ route('calendar.index') }}" class="mb-4 flex items-end gap-3">
+                <input type="hidden" name="month" value="{{ $startOfMonth->month }}">
+                <input type="hidden" name="year" value="{{ $startOfMonth->year }}">
+                <div class="w-full max-w-sm">
+                    <label for="car_id" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-200">{{ __('Filter by car') }}</label>
+                    <select id="car_id" name="car_id" onchange="this.form.submit()" class="block w-full rounded-md border-neutral-300 bg-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100">
+                        <option value="">{{ __('All cars') }}</option>
+                        @foreach ($cars as $car)
+                            <option value="{{ $car->id }}" @selected((string) $selectedCarId === (string) $car->id)>{{ $car->make }} {{ $car->model }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </form>
+
             <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 shadow-sm dark:border-neutral-800 dark:bg-neutral-800">
                 <div class="w-full">
                     <div class="grid grid-cols-7 gap-px bg-neutral-200 dark:bg-neutral-800">
@@ -35,6 +52,9 @@
                                     {{ $day }}
                                 </div>
 
+                                @php
+                                    $calendarDate = $startOfMonth->copy()->day($day)->startOfDay();
+                                @endphp
                                 <div class="space-y-1">
                                     @foreach ($bookingsByDay[$day] as $booking)
                                         @php
@@ -58,6 +78,22 @@
                                         >
                                             {{ $booking->car->model }} - {{ $booking->customer_name }}
                                         </a>
+                                    @endforeach
+
+                                    @foreach ($unavailabilities as $unavailability)
+                                        @php
+                                            $windowStart = \Carbon\Carbon::parse($unavailability->start_date)->startOfDay();
+                                            $windowEnd = \Carbon\Carbon::parse($unavailability->end_date)->endOfDay();
+                                        @endphp
+
+                                        @if ($calendarDate->gte($windowStart) && $calendarDate->lte($windowEnd))
+                                            <div
+                                                title="{{ $unavailability->reason }} — {{ $unavailability->car->make }} {{ $unavailability->car->model }} ({{ $windowStart->format('M j, Y') }} to {{ $windowEnd->format('M j, Y') }})"
+                                                class="block truncate rounded border border-dashed border-yellow-300 border-l-4 border-l-yellow-500 bg-yellow-50 px-1 py-1 text-[10px] font-medium text-yellow-800 sm:px-2 sm:text-xs dark:border-yellow-900/70 dark:border-l-yellow-500 dark:bg-yellow-950/60 dark:text-yellow-300"
+                                            >
+                                                {{ $unavailability->reason }} — {{ $unavailability->car->make }} {{ $unavailability->car->model }}
+                                            </div>
+                                        @endif
                                     @endforeach
                                 </div>
                             </div>

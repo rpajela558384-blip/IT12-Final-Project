@@ -49,7 +49,7 @@ class LoginRequest extends FormRequest
         $credentials['is_active'] = true;
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), 900);
 
             throw ValidationException::withMessages([
                 $loginField => trans('auth.failed'),
@@ -72,13 +72,8 @@ class LoginRequest extends FormRequest
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
-
         throw ValidationException::withMessages([
-            (string) config('auth.login_field', 'username') => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            (string) config('auth.login_field', 'username') => __('Too many failed attempts. Try again later.'),
         ]);
     }
 
@@ -89,6 +84,6 @@ class LoginRequest extends FormRequest
     {
         $loginField = (string) config('auth.login_field', 'username');
 
-        return Str::transliterate(Str::lower($this->string($loginField)).'|'.$this->ip());
+        return 'login|'.Str::transliterate(Str::lower((string) $this->input($loginField, '')));
     }
 }

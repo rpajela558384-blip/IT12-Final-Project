@@ -121,6 +121,8 @@
                                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Total Trips') }}</th>
                                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Total Hours') }}</th>
                                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Total Revenue') }}</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Collected') }}</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-neutral-600 dark:text-neutral-400">{{ __('Outstanding') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-neutral-200 bg-white dark:divide-neutral-800 dark:bg-neutral-900">
@@ -133,10 +135,12 @@
                                     <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">{{ number_format($performance->total_trips) }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">{{ number_format($performance->total_hours_rented, 2) }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">PHP {{ number_format($performance->total_revenue, 2) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">PHP {{ number_format($performance->total_collected, 2) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right text-sm tabular-nums text-neutral-700 dark:text-neutral-200">PHP {{ number_format($performance->total_outstanding, 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-6 py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                                    <td colspan="6" class="px-6 py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
                                         {{ __('No finished bookings found.') }}
                                     </td>
                                 </tr>

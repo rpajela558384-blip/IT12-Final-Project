@@ -10,8 +10,11 @@ class Booking extends Model
 {
     protected $fillable = [
         'car_id',
+        'customer_id',
         'created_by',
         'waived_by',
+        'waived_reason',
+        'waived_at',
         'customer_name',
         'customer_contact',
         'destination',
@@ -37,12 +40,16 @@ class Booking extends Model
         'destination_acknowledged',
         'return_mileage',
         'return_condition',
+        'return_fuel_level',
+        'return_cleanliness',
+        'return_damage_notes',
     ];
 
     protected $casts = [
         'agreement_signed' => 'boolean',
         'destination_acknowledged' => 'boolean',
         'signed_at' => 'datetime',
+        'waived_at' => 'datetime',
     ];
 
     public static function updateStatuses(): void
@@ -80,6 +87,11 @@ class Booking extends Model
     public function car(): BelongsTo
     {
         return $this->belongsTo(Car::class);
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function creator(): BelongsTo

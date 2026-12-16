@@ -4,6 +4,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CarController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
@@ -35,6 +36,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/bookings/{booking}/waive', [BookingController::class, 'waive'])->name('bookings.waive');
     Route::post('/bookings/{booking}/payments', [BookingController::class, 'storePayment'])->name('payments.store');
 
+    Route::get('/customers/lookup', [BookingController::class, 'lookup'])->name('customers.lookup');
+    Route::resource('customers', CustomerController::class);
+
     Route::get('/cars', [CarController::class, 'index'])->name('cars.index');
     Route::patch('/cars/{car}/status', [CarController::class, 'updateStatus'])->name('cars.update-status');
     Route::get('/cars/{car}/edit', [CarController::class, 'edit'])->name('cars.edit');
@@ -50,6 +54,8 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/cars/{car}/rates', [CarController::class, 'rates'])->name('cars.rates');
     Route::post('/cars/{car}/rates', [CarController::class, 'storeRate'])->name('cars.rates.store');
     Route::put('/cars/{car}/rates/{rate}', [CarController::class, 'updateRate'])->name('cars.rates.update');
+    Route::post('/cars/{car}/unavailabilities', [CarController::class, 'storeUnavailability'])->name('cars.unavailabilities.store');
+    Route::delete('/cars/{car}/unavailabilities/{unavailability}', [CarController::class, 'destroyUnavailability'])->name('cars.unavailabilities.destroy');
     Route::patch('/cars/{car}/enable', [CarController::class, 'enable'])->name('cars.enable');
 
     Route::resource('cars', CarController::class)->except(['index', 'edit', 'update']);

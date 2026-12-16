@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Car;
 use App\Models\CarRate;
+use App\Models\Customer;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -60,7 +61,7 @@ class BookingController extends Controller
         return view('bookings.index', compact('bookings'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $cars = Car::query()
             ->where('status', 'Available')
@@ -69,7 +70,13 @@ class BookingController extends Controller
             ->orderBy('model')
             ->get();
 
-        return view('bookings.create', compact('cars'));
+        $selectedCustomerId = $request->session()->getOldInput('customer_id');
+        $selectedCustomer = $selectedCustomerId ? Customer::query()->find($selectedCustomerId) : null;
+        $selectedCustomerData = $selectedCustomer
+            ? $this->customerLookupData($selectedCustomer)
+            : null;
+
+        return view('bookings.create', compact('cars', 'selectedCustomerData'));
     }
 
     public function quote(Request $request): JsonResponse
@@ -145,10 +152,36 @@ class BookingController extends Controller
         ]);
     }
 
+    public function lookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+        $search = trim((string) ($validated['search'] ?? ''));
+
+        if ($search === '') {
+            return response()->json([]);
+        }
+
+        $customers = Customer::query()
+            ->where(function (EloquentBuilder $query) use ($search): void {
+                $query->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('contact', 'like', '%'.$search.'%')
+                    ->orWhere('id_number', 'like', '%'.$search.'%');
+            })
+            ->orderBy('name')
+            ->limit(10)
+            ->get();
+
+        return response()->json(
+            $customers->map(fn (Customer $customer): array => $this->customerLookupData($customer))->values(),
+        );
+    }
+
     public function edit(Booking $booking): View
     {
         $this->ensureBookingIsEditable($booking);
-        $booking->load('car');
+        $booking->load('car', 'customer');
         $cars = Car::query()
             ->where(function (EloquentBuilder $query) use ($booking): void {
                 $query->where(function (EloquentBuilder $query): void {
@@ -161,7 +194,13 @@ class BookingController extends Controller
             ->orderBy('model')
             ->get();
 
-        return view('bookings.edit', compact('booking', 'cars'));
+        $selectedCustomerId = old('customer_id', $booking->customer_id);
+        $selectedCustomer = $selectedCustomerId ? Customer::query()->find($selectedCustomerId) : null;
+        $selectedCustomerData = $selectedCustomer
+            ? $this->customerLookupData($selectedCustomer)
+            : null;
+
+        return view('bookings.edit', compact('booking', 'cars', 'selectedCustomerData'));
     }
 
     public function update(Request $request, Booking $booking): RedirectResponse
@@ -178,8 +217,13 @@ class BookingController extends Controller
                         ->where('status', 'Available'))
                     ->orWhere('id', $booking->car_id)),
             ],
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_contact' => ['required', 'regex:/^09[0-9]{9}$/'],
+            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'customer_name' => $request->filled('customer_id')
+                ? ['nullable']
+                : ['required', 'string', 'max:255'],
+            'customer_contact' => $request->filled('customer_id')
+                ? ['nullable']
+                : ['required', 'regex:/^09[0-9]{9}$/'],
             'destination' => ['nullable', 'required_if:destination_type,Other', 'string'],
             'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Other'])],
             'rate_type' => [
@@ -213,8 +257,8 @@ class BookingController extends Controller
             ],
             'rental_type' => ['required', Rule::in(['Self-Drive', 'With Driver'])],
             'driver_name' => ['nullable', 'required_if:rental_type,With Driver', 'string', 'max:255'],
-            'id_type' => ['required', Rule::in(['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'])],
-            'id_number' => ['required', 'string', 'max:100'],
+            'id_type' => ['nullable', Rule::in(['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'])],
+            'id_number' => ['nullable', 'string', 'max:100'],
             'id_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'agreement_signed' => ['nullable', 'boolean'],
             'destination_acknowledged' => ['nullable', 'boolean'],
@@ -281,6 +325,13 @@ class BookingController extends Controller
                 ]);
             }
 
+            $this->ensureNoUnavailabilityOverlap($newCar, $start, $end);
+            $customer = $this->resolveBookingCustomer($validated, $idImagePath, $booking->id_image_path);
+            $oldCustomerId = $booking->customer_id;
+            $oldIdType = $booking->id_type;
+            $oldIdNumber = $booking->id_number;
+            $oldIdImagePath = $booking->id_image_path;
+
             $rateInputsChanged = $carChanged
                 || $validated['destination'] !== $booking->destination
                 || $validated['destination_type'] !== $booking->destination_type
@@ -343,6 +394,7 @@ class BookingController extends Controller
 
             $bookingFields = [
                 'car_id' => $newCar->id,
+                'customer_id' => $customer->id,
                 'customer_name' => $validated['customer_name'],
                 'customer_contact' => $validated['customer_contact'],
                 'destination' => $validated['destination'],
@@ -370,6 +422,43 @@ class BookingController extends Controller
                 $bookingFields['signed_by'] = Auth::id();
             }
             $booking->update($bookingFields);
+
+            if ((int) ($oldCustomerId ?? 0) !== (int) $customer->id) {
+                $previousCustomer = $oldCustomerId ? 'customer #'.$oldCustomerId : 'no linked customer';
+                $this->recordBookingAudit(
+                    $booking,
+                    'Changed Booking Customer',
+                    sprintf(
+                        'Changed the customer link for booking #%d from %s to %s (Customer #%d).',
+                        $booking->id,
+                        $previousCustomer,
+                        $customer->name,
+                        $customer->id,
+                    ),
+                );
+            }
+
+            $identityChanges = [];
+            if ($oldIdType !== $booking->id_type) {
+                $identityChanges[] = 'ID type';
+            }
+            if ($oldIdNumber !== $booking->id_number) {
+                $identityChanges[] = 'ID number';
+            }
+            if ($oldIdImagePath !== $booking->id_image_path) {
+                $identityChanges[] = 'ID image';
+            }
+            if ($identityChanges !== []) {
+                $this->recordBookingAudit(
+                    $booking,
+                    'Updated Booking ID Details',
+                    sprintf(
+                        'Updated ID details for booking #%d (%s).',
+                        $booking->id,
+                        implode(', ', $identityChanges),
+                    ),
+                );
+            }
 
             // FORCE STATUS RESET: If the booking was stuck in Needs Attention, move it back to Upcoming
             if ($booking->status === 'Needs Attention') {
@@ -433,7 +522,7 @@ class BookingController extends Controller
     {
         Booking::updateStatuses();
         $booking->refresh();
-        $booking->load('car', 'creator', 'signer', 'payments.recorder');
+        $booking->load('car', 'creator', 'signer', 'customer', 'payments.recorder');
 
         $totalChargeCents = $this->totalChargeInCents($booking);
         $amountPaidCents = (int) round((float) $booking->payments->sum('amount') * 100);
@@ -482,13 +571,24 @@ class BookingController extends Controller
                 }
             }
 
-            $lockedBooking->payments()->create([
+            $payment = $lockedBooking->payments()->create([
                 'amount' => $validated['amount'],
                 'method' => $validated['method'],
                 'reference_no' => $validated['reference_no'] ?? null,
                 'paid_at' => $validated['paid_at'],
                 'recorded_by' => Auth::id(),
             ]);
+            $this->recordAudit(
+                'Recorded Payment',
+                'payments',
+                $payment->id,
+                sprintf(
+                    'Recorded a PHP %s payment via %s for booking #%d.',
+                    number_format((float) $payment->amount, 2, '.', ','),
+                    $payment->method,
+                    $lockedBooking->id,
+                ),
+            );
         });
 
         return redirect()->route('bookings.show', $booking)->with('success', __('Payment recorded successfully.'));
@@ -548,6 +648,16 @@ class BookingController extends Controller
                         $booking->customer_name,
                         $this->describeCar($car),
                         $booking->id,
+                    ),
+                );
+                $this->recordBookingAudit(
+                    $booking,
+                    'Linked Booking Customer',
+                    sprintf(
+                        'Linked booking #%d to %s (Customer #%d).',
+                        $booking->id,
+                        $customer->name,
+                        $customer->id,
                     ),
                 );
 
@@ -716,6 +826,9 @@ class BookingController extends Controller
             'actual_return_datetime' => ['required', 'date'],
             'return_mileage' => ['nullable', 'integer', 'min:0'],
             'return_condition' => ['nullable', 'string', 'max:500'],
+            'return_fuel_level' => ['nullable', Rule::in(['Full', '3/4', '1/2', '1/4', 'Empty'])],
+            'return_cleanliness' => ['nullable', Rule::in(['Clean', 'Needs Wash', 'Dirty'])],
+            'return_damage_notes' => ['nullable', 'string', 'max:1000'],
             'car_status' => ['required', Rule::in(['Available', 'Unavailable'])],
             'unavailable_reason' => [
                 'nullable',
@@ -744,6 +857,9 @@ class BookingController extends Controller
                 'status' => 'Finished',
                 'return_mileage' => $validated['return_mileage'] ?? null,
                 'return_condition' => $validated['return_condition'] ?? null,
+                'return_fuel_level' => $validated['return_fuel_level'] ?? null,
+                'return_cleanliness' => $validated['return_cleanliness'] ?? null,
+                'return_damage_notes' => $validated['return_damage_notes'] ?? null,
             ];
             $scheduledEnd = Carbon::parse($booking->end_datetime);
 
@@ -789,7 +905,12 @@ class BookingController extends Controller
 
     public function waive(Request $request, Booking $booking): RedirectResponse
     {
-        DB::transaction(function () use ($booking): void {
+        $validated = $request->validate([
+            'waived_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+        $waivedReason = $validated['waived_reason'] ?? null;
+
+        DB::transaction(function () use ($booking, $waivedReason): void {
             $booking = Booking::query()
                 ->lockForUpdate()
                 ->findOrFail($booking->id);
@@ -808,6 +929,8 @@ class BookingController extends Controller
             $booking->update([
                 'is_waived' => true,
                 'waived_by' => Auth::id(),
+                'waived_reason' => $waivedReason,
+                'waived_at' => now(),
             ]);
 
             $this->recordBookingAudit(
@@ -817,7 +940,7 @@ class BookingController extends Controller
                     'Waived ₱%s late fee for booking #%d.',
                     number_format((float) $booking->extra_charge_computed, 2, '.', ','),
                     $booking->id,
-                ),
+                ).($waivedReason ? ' Reason: '.$waivedReason.'.' : ''),
             );
         });
 
@@ -834,8 +957,13 @@ class BookingController extends Controller
                     ->where('status', 'Available')
                     ->where('is_disabled', false)),
             ],
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_contact' => ['required', 'regex:/^09[0-9]{9}$/'],
+            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'customer_name' => $request->filled('customer_id')
+                ? ['nullable']
+                : ['required', 'string', 'max:255'],
+            'customer_contact' => $request->filled('customer_id')
+                ? ['nullable']
+                : ['required', 'regex:/^09[0-9]{9}$/'],
             'destination' => ['nullable', 'required_if:destination_type,Other', 'string'],
             'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Other'])],
             'rate_type' => [
@@ -869,8 +997,8 @@ class BookingController extends Controller
             'rental_type' => ['required', Rule::in(['Self-Drive', 'With Driver'])],
             'driver_name' => ['nullable', 'required_if:rental_type,With Driver', 'string', 'max:255'],
             'custom_rate' => ['nullable', 'required_if:destination_type,Other', 'decimal:0,2', 'min:0', 'max:999999.99'],
-            'id_type' => ['required', Rule::in(['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'])],
-            'id_number' => ['required', 'string', 'max:100'],
+            'id_type' => ['nullable', Rule::in(['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'])],
+            'id_number' => ['nullable', 'string', 'max:100'],
             'id_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'agreement_signed' => ['nullable', 'boolean'],
             'destination_acknowledged' => ['nullable', 'boolean'],
@@ -912,6 +1040,9 @@ class BookingController extends Controller
                 ]);
             }
 
+            $this->ensureNoUnavailabilityOverlap($car, $start, $end);
+            $customer = $this->resolveBookingCustomer($validated, $idImagePath);
+
             if ($validated['destination_type'] === 'Other') {
                 $customRate = $validated['custom_rate'];
                 $rateType = $validated['rate_type'];
@@ -926,6 +1057,7 @@ class BookingController extends Controller
 
             $booking = Booking::create([
                 ...$validated,
+                'customer_id' => $customer->id,
                 'start_datetime' => $start,
                 'end_datetime' => $end,
                 'created_by' => Auth::id(),
@@ -961,6 +1093,97 @@ class BookingController extends Controller
     {
         if (in_array($booking->status, self::UNEDITABLE_STATUSES, true)) {
             abort(403, __('Finished or cancelled bookings cannot be edited.'));
+        }
+    }
+
+    private function resolveBookingCustomer(
+        array &$validated,
+        ?string $idImagePath,
+        ?string $fallbackImagePath = null,
+    ): Customer {
+        $customerId = $validated['customer_id'] ?? null;
+
+        if ($customerId) {
+            $customer = Customer::query()
+                ->lockForUpdate()
+                ->findOrFail($customerId);
+        } else {
+            $customer = Customer::query()->create([
+                'name' => $validated['customer_name'],
+                'contact' => $validated['customer_contact'],
+                'id_type' => $validated['id_type'] ?? null,
+                'id_number' => $validated['id_number'] ?? null,
+                'id_image_path' => $idImagePath ?? $fallbackImagePath,
+                'notes' => null,
+            ]);
+        }
+
+        $validated['customer_id'] = $customer->id;
+        $validated['customer_name'] = $customer->name;
+        $validated['customer_contact'] = $customer->contact;
+        $validated['id_type'] = $customer->id_type;
+        $validated['id_number'] = $customer->id_number;
+
+        return $customer;
+    }
+
+    private function customerBookingHistoryQuery(Customer $customer): EloquentBuilder
+    {
+        return Booking::query()
+            ->where(function (EloquentBuilder $query) use ($customer): void {
+                $query->where('customer_id', $customer->id)
+                    ->orWhere(function (EloquentBuilder $query) use ($customer): void {
+                        $query->whereNull('customer_id')
+                            ->where('customer_name', $customer->name)
+                            ->where('customer_contact', $customer->contact);
+                    });
+            });
+    }
+
+    private function customerLookupData(Customer $customer): array
+    {
+        $bookings = $this->customerBookingHistoryQuery($customer)
+            ->with('payments')
+            ->get();
+        $outstandingBalanceCents = $bookings
+            ->where('status', 'Finished')
+            ->sum(function (Booking $booking): int {
+                $amountPaidCents = (int) round((float) $booking->payments->sum('amount') * 100);
+
+                return max(0, $this->totalChargeInCents($booking) - $amountPaidCents);
+            });
+        $lastBookingDate = $bookings->max('start_datetime');
+
+        return [
+            'id' => $customer->id,
+            'name' => $customer->name,
+            'contact' => $customer->contact,
+            'id_type' => $customer->id_type,
+            'id_number' => $customer->id_number,
+            'booking_count' => $bookings->count(),
+            'last_booking_date' => $lastBookingDate
+                ? Carbon::parse($lastBookingDate)->toDateString()
+                : null,
+            'outstanding_balance' => round($outstandingBalanceCents / 100, 2),
+        ];
+    }
+
+    private function ensureNoUnavailabilityOverlap(Car $car, Carbon $start, Carbon $end): void
+    {
+        $unavailability = $car->unavailabilities()
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereDate('end_date', '>=', $start->toDateString())
+            ->orderBy('start_date')
+            ->first();
+
+        if ($unavailability) {
+            throw ValidationException::withMessages([
+                'start_datetime' => __('This car is unavailable from :start_date to :end_date (:reason).', [
+                    'start_date' => $unavailability->start_date->toDateString(),
+                    'end_date' => $unavailability->end_date->toDateString(),
+                    'reason' => $unavailability->reason,
+                ]),
+            ]);
         }
     }
 
@@ -1023,11 +1246,16 @@ class BookingController extends Controller
 
     private function recordBookingAudit(Booking $booking, string $action, string $details): void
     {
+        $this->recordAudit($action, 'bookings', $booking->id, $details);
+    }
+
+    private function recordAudit(string $action, string $targetTable, int $targetId, string $details): void
+    {
         DB::table('audit_logs')->insert([
             'user_id' => Auth::id(),
             'action' => $action,
-            'target_table' => 'bookings',
-            'target_id' => $booking->id,
+            'target_table' => $targetTable,
+            'target_id' => $targetId,
             'details' => $details,
             'created_at' => now(),
             'updated_at' => now(),

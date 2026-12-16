@@ -42,6 +42,17 @@ class DashboardController extends Controller
             ->orderByDesc('id')
             ->limit(5)
             ->get();
+        $today = now()->startOfDay();
+        $expiryWindowEnd = $today->copy()->addDays(30)->endOfDay();
+        $expiryDateRange = [$today->toDateString(), $expiryWindowEnd->toDateString()];
+        $expiringCars = Car::query()
+            ->where(function ($query) use ($expiryDateRange): void {
+                $query->whereBetween('insurance_expiry', $expiryDateRange)
+                    ->orWhereBetween('registration_expiry', $expiryDateRange);
+            })
+            ->orderBy('make')
+            ->orderBy('model')
+            ->get();
 
         return view('dashboard', compact(
             'totalCars',
@@ -51,6 +62,9 @@ class DashboardController extends Controller
             'activeCars',
             'rentedCarIds',
             'recentActivity',
+            'today',
+            'expiryWindowEnd',
+            'expiringCars',
         ));
     }
 }

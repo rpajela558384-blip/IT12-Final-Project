@@ -141,11 +141,22 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('success', __('User activated successfully.'));
     }
 
-    public function resetPassword(User $user): RedirectResponse
+    public function resetPassword(Request $request, User $user): RedirectResponse
     {
-        $user->update(['password' => bcrypt('password123')]);
+        $validated = $request->validate([
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+        ]);
+        $password = $validated['password'] ?? null;
+        $password = $password ?: 'password123';
 
-        return redirect()->route('users.index')->with('success', __('Password reset to password123.'));
+        $user->update(['password' => bcrypt($password)]);
+
+        return redirect()->route('users.index')->with(
+            'success',
+            $password === 'password123'
+                ? __('Password reset to password123.')
+                : __('Password updated successfully.'),
+        );
     }
 
     private function ensureAnotherActiveAdminExists(string $errorField): void

@@ -12,9 +12,9 @@
                     </a>
                 @endif
                 @if (in_array($booking->status, ['Upcoming', 'Ongoing', 'Overdue', 'Needs Attention'], true))
-                    <form method="POST" action="{{ route('bookings.cancel', $booking) }}" onsubmit="return confirm('{{ __('Are you sure you want to cancel this booking?') }}')">
+                    <form method="POST" action="{{ route('bookings.cancel', $booking) }}">
                         @csrf
-                        <button type="submit" class="inline-flex items-center rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                        <button type="button" data-confirm-title="{{ __('Cancel Booking?') }}" data-confirm-message="{{ __('Are you sure you want to cancel this booking?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                             {{ __('Cancel Booking') }}
                         </button>
                     </form>
@@ -66,7 +66,15 @@
                 <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
                     <div>
                         <dt class="text-sm font-medium text-neutral-600 dark:text-neutral-400">{{ __('Customer Name') }}</dt>
-                        <dd class="mt-1 text-sm text-neutral-800 dark:text-neutral-100">{{ $booking->customer_name }}</dd>
+                        <dd class="mt-1 text-sm text-neutral-800 dark:text-neutral-100">
+                            @if ($booking->customer)
+                                <a href="{{ route('customers.show', $booking->customer) }}" class="font-medium text-emerald-700 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200">
+                                    {{ $booking->customer->name }}
+                                </a>
+                            @else
+                                {{ $booking->customer_name }}
+                            @endif
+                        </dd>
                     </div>
 
                     <div>
@@ -175,6 +183,34 @@
                                 {{ $booking->destination_acknowledged ? __('Acknowledged') : __('Not acknowledged') }}
                             </dd>
                         </div>
+
+                        @if ($booking->waived_reason)
+                            <div>
+                                <dt class="text-sm font-medium text-neutral-600 dark:text-neutral-400">{{ __('Late Fee Waiver Reason') }}</dt>
+                                <dd class="mt-1 whitespace-pre-line break-words text-sm text-neutral-800 dark:text-neutral-100">{{ $booking->waived_reason }}</dd>
+                            </div>
+                        @endif
+
+                        @if ($booking->return_fuel_level)
+                            <div>
+                                <dt class="text-sm font-medium text-neutral-600 dark:text-neutral-400">{{ __('Fuel Level') }}</dt>
+                                <dd class="mt-1 text-sm text-neutral-800 dark:text-neutral-100">{{ $booking->return_fuel_level }}</dd>
+                            </div>
+                        @endif
+
+                        @if ($booking->return_cleanliness)
+                            <div>
+                                <dt class="text-sm font-medium text-neutral-600 dark:text-neutral-400">{{ __('Cleanliness') }}</dt>
+                                <dd class="mt-1 text-sm text-neutral-800 dark:text-neutral-100">{{ $booking->return_cleanliness }}</dd>
+                            </div>
+                        @endif
+
+                        @if ($booking->return_damage_notes)
+                            <div>
+                                <dt class="text-sm font-medium text-neutral-600 dark:text-neutral-400">{{ __('Damage Notes') }}</dt>
+                                <dd class="mt-1 whitespace-pre-line break-words text-sm text-neutral-800 dark:text-neutral-100">{{ $booking->return_damage_notes }}</dd>
+                            </div>
+                        @endif
 
                         @if ($startMileage !== null && $returnMileage !== null)
                             <div>
@@ -334,7 +370,7 @@
                             </div>
                         </div>
 
-                        <button type="submit" class="rounded-md bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
+                        <button type="button" data-confirm-title="{{ __('Record Payment?') }}" data-confirm-message="{{ __('Are you sure you want to record this payment?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="rounded-md bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
                             {{ __('Record Payment') }}
                         </button>
                     </form>
@@ -367,9 +403,9 @@
                     <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Actions') }}</h3>
                     <div class="mt-5 space-y-5">
                         @if ($booking->status === 'Upcoming')
-                            <form method="POST" action="{{ route('bookings.start', $booking) }}" onsubmit="return confirm('{{ __('Are you sure you want to start this booking?') }}')">
+                            <form method="POST" action="{{ route('bookings.start', $booking) }}">
                                 @csrf
-                                <button type="submit" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                <button type="button" data-confirm-title="{{ __('Start Booking?') }}" data-confirm-message="{{ __('Are you sure you want to start this booking?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
                                     {{ __('Start Booking') }}
                                 </button>
                             </form>
@@ -378,7 +414,7 @@
                         @if (in_array($booking->status, ['Ongoing', 'Overdue'], true))
                             <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-5 dark:border-neutral-700 dark:bg-neutral-800/50">
                                 <h4 class="text-base font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Extend Booking') }}</h4>
-                                <form method="POST" action="{{ route('bookings.extend', $booking) }}" class="mt-4 space-y-4" onsubmit="return confirm('{{ __('Are you sure you want to extend this booking?') }}')">
+                                <form method="POST" action="{{ route('bookings.extend', $booking) }}" class="mt-4 space-y-4">
                                     @csrf
                                     <div>
                                         <label for="new_end_datetime" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">
@@ -395,7 +431,7 @@
                                         >
                                         <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Longer bookings repeat the 12–24-hour rate for each full day, then charge the matching rate for any remaining time.') }}</p>
                                     </div>
-                                    <button type="submit" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
+                                    <button type="button" data-confirm-title="{{ __('Extend Booking?') }}" data-confirm-message="{{ __('Are you sure you want to extend this booking?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
                                         {{ __('Save Extension') }}
                                     </button>
                                 </form>
@@ -408,7 +444,7 @@
                                 <p class="mt-3 text-sm text-neutral-600 dark:text-neutral-400">
                                     {{ __('Select the actual time the customer returned the car.') }}
                                 </p>
-                                <form method="POST" action="{{ route('bookings.finish', $booking) }}" class="mt-4 space-y-4" x-data="{ carStatus: @js(old('car_status', '')) }" onsubmit="return confirm('{{ __('Are you sure you want to finish and return this car?') }}')">
+                                <form method="POST" action="{{ route('bookings.finish', $booking) }}" class="mt-4 space-y-4" x-data="{ carStatus: @js(old('car_status', '')) }">
                                     @csrf
                                     <div class="grid grid-cols-1 gap-4">
                                         <div>
@@ -427,11 +463,45 @@
                                         </div>
 
                                         <div>
+                                            <label for="return_fuel_level" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                                                {{ __('Fuel Level') }}
+                                            </label>
+                                            <select id="return_fuel_level" name="return_fuel_level" class="w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+                                                <option value="">{{ __('Select fuel level') }}</option>
+                                                @foreach (['Full', '3/4', '1/2', '1/4', 'Empty'] as $fuelLevel)
+                                                    <option value="{{ $fuelLevel }}" @selected(old('return_fuel_level', $booking->return_fuel_level) === $fuelLevel)>{{ $fuelLevel }}</option>
+                                                @endforeach
+                                            </select>
+                                            <x-input-error :messages="$errors->get('return_fuel_level')" class="mt-2" />
+                                        </div>
+
+                                        <div>
+                                            <label for="return_cleanliness" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                                                {{ __('Cleanliness') }}
+                                            </label>
+                                            <select id="return_cleanliness" name="return_cleanliness" class="w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+                                                <option value="">{{ __('Select cleanliness') }}</option>
+                                                @foreach (['Clean', 'Needs Wash', 'Dirty'] as $cleanliness)
+                                                    <option value="{{ $cleanliness }}" @selected(old('return_cleanliness', $booking->return_cleanliness) === $cleanliness)>{{ __($cleanliness) }}</option>
+                                                @endforeach
+                                            </select>
+                                            <x-input-error :messages="$errors->get('return_cleanliness')" class="mt-2" />
+                                        </div>
+
+                                        <div>
                                             <label for="return_condition" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">
                                                 {{ __('Return Condition / Notes') }}
                                             </label>
                                             <textarea id="return_condition" name="return_condition" rows="3" maxlength="500" class="w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">{{ old('return_condition', $booking->return_condition) }}</textarea>
                                             <x-input-error :messages="$errors->get('return_condition')" class="mt-2" />
+                                        </div>
+
+                                        <div>
+                                            <label for="return_damage_notes" class="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                                                {{ __('Damage Notes') }}
+                                            </label>
+                                            <textarea id="return_damage_notes" name="return_damage_notes" rows="3" maxlength="1000" class="w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">{{ old('return_damage_notes', $booking->return_damage_notes) }}</textarea>
+                                            <x-input-error :messages="$errors->get('return_damage_notes')" class="mt-2" />
                                         </div>
 
                                         <div>
@@ -458,7 +528,7 @@
                                         </div>
                                     </div>
 
-                                    <button type="submit" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
+                                    <button type="button" data-confirm-title="{{ __('Finish / Return Car?') }}" data-confirm-message="{{ __('Are you sure you want to finish and return this car?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
                                         {{ __('Confirm Car Return') }}
                                     </button>
                                 </form>
@@ -466,11 +536,20 @@
                         @endif
 
                         @if (in_array($booking->status, ['Overdue', 'Finished'], true) && ! $booking->is_waived && (float) ($booking->extra_charge_computed ?? 0) > 0)
-                            <form method="POST" action="{{ route('bookings.waive', $booking) }}" onsubmit="return confirm('{{ __('Are you sure you want to waive this fee?') }}')">
+                            <form method="POST" action="{{ route('bookings.waive', $booking) }}">
                                 @csrf
-                                <button type="submit" class="inline-flex items-center rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
-                                    {{ __('Waive Fee') }}
-                                </button>
+                                <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                                    <div class="w-full sm:max-w-md">
+                                        <label for="waived_reason" class="block text-sm font-medium text-neutral-700 dark:text-neutral-200">{{ __('Waiver Reason (optional)') }}</label>
+                                        <input id="waived_reason" name="waived_reason" type="text" maxlength="255" value="{{ old('waived_reason') }}" class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+                                        @error('waived_reason')
+                                            <p class="mt-1 text-sm text-red-600 dark:text-red-300">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <button type="button" data-confirm-title="{{ __('Waive Fee?') }}" data-confirm-message="{{ __('Are you sure you want to waive this fee?') }}" @click="openConfirm({ title: $el.dataset.confirmTitle, message: $el.dataset.confirmMessage, onConfirm: () => $el.form.requestSubmit() })" class="inline-flex items-center rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800">
+                                        {{ __('Waive Fee') }}
+                                    </button>
+                                </div>
                             </form>
                         @endif
                     </div>
