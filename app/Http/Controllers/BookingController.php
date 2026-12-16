@@ -97,7 +97,6 @@ class BookingController extends Controller
         $start = Carbon::parse($validated['start_datetime']);
         $end = Carbon::parse($validated['end_datetime']);
         $totalHours = ($end->getTimestamp() - $start->getTimestamp()) / 3600;
-        $bracketCount = max(1, (int) ceil($totalHours / 12));
         $carName = trim($car->make.' '.$car->model);
 
         if ($validated['destination_type'] === 'Other') {
@@ -114,34 +113,43 @@ class BookingController extends Controller
                     'amount' => number_format($total, 2, '.', ','),
                 ]);
             } else {
-                $total = $customRate * $bracketCount;
+                $calculation = $this->calculateBracketedRate(
+                    $totalHours,
+                    fn (string $bracket): float => $customRate,
+                );
+                $total = $calculation['total'];
                 $breakdown = sprintf(
-                    '%s · Other · %d × %s = %s',
+                    '%s · Other · %s = %s',
                     $carName,
-                    $bracketCount,
-                    '₱'.number_format($customRate, 2, '.', ','),
+                    $calculation['expression'],
                     '₱'.number_format($total, 2, '.', ','),
                 );
-                $message = __('Bracketed rate of PHP :amount per 12-hour bracket × :count brackets.', [
-                    'amount' => number_format($customRate, 2, '.', ','),
-                    'count' => $bracketCount,
+                $message = __('Bracketed rate calculation: :calculation = PHP :total.', [
+                    'calculation' => $calculation['expression'],
+                    'total' => number_format($total, 2, '.', ','),
                 ]);
             }
         } else {
-            $bracket = $totalHours < 12 ? 'Under 12 Hours' : '12-24 Hours';
-            $rate = $this->configuredRate($car, $validated['destination_type'], $bracket, 'destination_type');
-            $total = $rate * $bracketCount;
+            $calculation = $this->calculateBracketedRate(
+                $totalHours,
+                fn (string $bracket): float => $this->configuredRate(
+                    $car,
+                    $validated['destination_type'],
+                    $bracket,
+                    'destination_type',
+                ),
+            );
+            $total = $calculation['total'];
             $breakdown = sprintf(
-                '%s · %s · %d × %s = %s',
+                '%s · %s · %s = %s',
                 $carName,
                 $validated['destination_type'],
-                $bracketCount,
-                '₱'.number_format($rate, 2, '.', ','),
+                $calculation['expression'],
                 '₱'.number_format($total, 2, '.', ','),
             );
-            $message = __('Standard rate of PHP :amount per bracket × :count brackets.', [
-                'amount' => number_format($rate, 2, '.', ','),
-                'count' => $bracketCount,
+            $message = __('Standard rate calculation: :calculation = PHP :total.', [
+                'calculation' => $calculation['expression'],
+                'total' => number_format($total, 2, '.', ','),
             ]);
         }
 
@@ -346,7 +354,10 @@ class BookingController extends Controller
                 $rateType = $validated['rate_type'];
                 $baseRate = $rateType === 'Fixed'
                     ? (float) $customRate
-                    : (float) $customRate * ceil($totalHours / 12);
+                    : $this->calculateBracketedRate(
+                        $totalHours,
+                        fn (string $bracket): float => (float) $customRate,
+                    )['total'];
             } else {
                 $baseRate = $rateInputsChanged
                     ? $this->calculateBaseRate(
@@ -786,7 +797,11 @@ class BookingController extends Controller
                     'new_end_datetime',
                 );
             } elseif ($booking->rate_type === 'Bracketed') {
-                $baseRate = (float) $booking->custom_rate * ceil($newDurationHours / 12);
+                $customRate = (float) $booking->custom_rate;
+                $baseRate = $this->calculateBracketedRate(
+                    $newDurationHours,
+                    fn (string $bracket): float => $customRate,
+                )['total'];
             }
 
             $hasConflict = Booking::query()
@@ -1059,7 +1074,10 @@ class BookingController extends Controller
                 $rateType = $validated['rate_type'];
                 $baseRate = $rateType === 'Fixed'
                     ? (float) $customRate
-                    : (float) $customRate * ceil($totalHours / 12);
+                    : $this->calculateBracketedRate(
+                        $totalHours,
+                        fn (string $bracket): float => (float) $customRate,
+                    )['total'];
             } else {
                 $baseRate = $this->calculateBaseRate($car, $validated['destination_type'], $totalHours);
                 $customRate = null;
@@ -1224,10 +1242,65 @@ class BookingController extends Controller
         float $totalHours,
         string $errorField = 'destination_type',
     ): float {
-        $bracket = $totalHours < 12 ? 'Under 12 Hours' : '12-24 Hours';
-        $bracketCount = max(1, (int) ceil($totalHours / 12));
+        return $this->calculateBracketedRate(
+            $totalHours,
+            fn (string $bracket): float => $this->configuredRate(
+                $car,
+                $destinationType,
+                $bracket,
+                $errorField,
+            ),
+        )['total'];
+    }
 
-        return $this->configuredRate($car, $destinationType, $bracket, $errorField) * $bracketCount;
+    private function calculateBracketedRate(float $totalHours, callable $rateForBracket): array
+    {
+        $rates = [];
+        $rate = function (string $bracket) use ($rateForBracket, &$rates): float {
+            if (! array_key_exists($bracket, $rates)) {
+                $rates[$bracket] = (float) $rateForBracket($bracket);
+            }
+
+            return $rates[$bracket];
+        };
+        $formatRate = static fn (float $amount): string => '₱'.number_format($amount, 2, '.', ',');
+
+        if ($totalHours <= 12) {
+            $under12Rate = $rate('Under 12 Hours');
+
+            return [
+                'total' => $under12Rate,
+                'expression' => sprintf('1 × Under 12h bracket × %s', $formatRate($under12Rate)),
+            ];
+        }
+
+        if ($totalHours <= 24) {
+            $twelveTo24Rate = $rate('12-24 Hours');
+
+            return [
+                'total' => $twelveTo24Rate,
+                'expression' => sprintf('1 × 12-24h bracket × %s', $formatRate($twelveTo24Rate)),
+            ];
+        }
+
+        $fullCycles = (int) floor($totalHours / 24);
+        $remainder = $totalHours - ($fullCycles * 24);
+        $twelveTo24Rate = $rate('12-24 Hours');
+        $total = $fullCycles * $twelveTo24Rate;
+        $expression = sprintf('%d × 24h cycles × %s', $fullCycles, $formatRate($twelveTo24Rate));
+
+        if ($remainder > 0) {
+            $remainderBracket = $remainder <= 12 ? 'Under 12 Hours' : '12-24 Hours';
+            $remainderRate = $rate($remainderBracket);
+            $total += $remainderRate;
+            $formattedHours = rtrim(rtrim(number_format($remainder, 2, '.', ''), '0'), '.');
+            $expression .= sprintf(' + %sh × %s', $formattedHours, $formatRate($remainderRate));
+        }
+
+        return [
+            'total' => $total,
+            'expression' => $expression,
+        ];
     }
 
     private function configuredRate(Car $car, string $destinationType, string $bracket, string $errorField): float
