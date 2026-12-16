@@ -100,8 +100,8 @@
                                 @foreach ($alerts as $booking)
                                     @php
                                         $alertStatusClasses = match ($booking->status) {
-                                            'Overdue' => 'text-red-700 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-950/60 dark:border-red-900/70',
-                                            'Needs Attention' => 'text-yellow-600 bg-yellow-50 border-yellow-200 dark:text-yellow-300 dark:bg-yellow-950/60 dark:border-yellow-900/70',
+                                            'Overdue' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
+                                            'Needs Attention' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
                                             default => 'text-neutral-700 bg-neutral-100 border-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:border-neutral-700',
                                         };
                                     @endphp

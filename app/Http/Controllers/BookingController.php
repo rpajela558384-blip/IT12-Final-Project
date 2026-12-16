@@ -533,6 +533,12 @@ class BookingController extends Controller
 
     public function storePayment(Request $request, Booking $booking): RedirectResponse
     {
+        if ($booking->status === 'Cancelled') {
+            throw ValidationException::withMessages([
+                'booking' => __('Payments are not accepted for cancelled bookings.'),
+            ]);
+        }
+
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999.99'],
             'method' => ['required', Rule::in(['Cash', 'Bank Transfer', 'GCash'])],
@@ -544,6 +550,13 @@ class BookingController extends Controller
             $lockedBooking = Booking::query()
                 ->lockForUpdate()
                 ->findOrFail($booking->id);
+
+            if ($lockedBooking->status === 'Cancelled') {
+                throw ValidationException::withMessages([
+                    'booking' => __('Payments are not accepted for cancelled bookings.'),
+                ]);
+            }
+
             $totalChargeCents = $this->totalChargeInCents($lockedBooking);
             $amountPaidCents = (int) round((float) $lockedBooking->payments()->sum('amount') * 100);
             $remainingBalanceCents = max(0, $totalChargeCents - $amountPaidCents);

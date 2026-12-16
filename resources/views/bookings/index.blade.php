@@ -80,12 +80,12 @@
                                     <td class="whitespace-nowrap px-6 py-4 text-sm tabular-nums text-neutral-600 dark:text-neutral-300">{{ \Carbon\Carbon::parse($booking->end_datetime)->format('M j, Y g:i A') }}</td>
                                     @php
                                         $statusClasses = match ($booking->status) {
-                                            'Upcoming' => 'text-neutral-700 bg-neutral-100 border-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:border-neutral-700',
-                                            'Ongoing' => 'text-green-700 bg-green-50 border-green-200 dark:text-green-300 dark:bg-green-950/60 dark:border-green-900/70',
-                                            'Overdue' => 'text-red-700 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-950/60 dark:border-red-900/70',
-                                            'Finished' => 'text-green-700 bg-green-50 border-green-200 dark:text-green-300 dark:bg-green-950/60 dark:border-green-900/70',
-                                            'Cancelled' => 'text-neutral-600 bg-neutral-100 border-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:border-neutral-700',
-                                            'Needs Attention' => 'text-yellow-600 bg-yellow-50 border-yellow-200 dark:text-yellow-300 dark:bg-yellow-950/60 dark:border-yellow-900/70',
+                                            'Upcoming' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
+                                            'Ongoing' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
+                                            'Overdue' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
+                                            'Needs Attention' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
+                                            'Finished' => 'bg-transparent text-green-700 border-green-400 dark:text-green-300 dark:border-green-700',
+                                            'Cancelled' => 'bg-transparent text-neutral-600 border-neutral-400 dark:text-neutral-300 dark:border-neutral-600',
                                             default => 'text-neutral-700 bg-neutral-100 border-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:border-neutral-700',
                                         };
                                     @endphp

@@ -58,11 +58,14 @@
                                 <div class="space-y-1">
                                     @foreach ($bookingsByDay[$day] as $booking)
                                         @php
-                                            $bookingColor = match ((int) $booking->car_id) {
-                                                1 => 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200',
-                                                2 => 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200',
-                                                3 => 'bg-orange-100 dark:bg-orange-900/50 text-orange-800 dark:text-orange-200',
-                                                default => 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200',
+                                            $bookingStatusColor = match ($booking->status) {
+                                                'Upcoming' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
+                                                'Ongoing' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
+                                                'Overdue' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
+                                                'Needs Attention' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
+                                                'Finished' => 'bg-transparent text-green-700 border-green-400 dark:text-green-300 dark:border-green-700',
+                                                'Cancelled' => 'bg-transparent text-neutral-600 border-neutral-400 dark:text-neutral-300 dark:border-neutral-600',
+                                                default => 'bg-neutral-50 text-neutral-700 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700',
                                             };
                                             $startTime = \Carbon\Carbon::parse($booking->start_datetime)->format('M j, Y g:i A');
                                             $endTime = \Carbon\Carbon::parse($booking->end_datetime)->format('M j, Y g:i A');
@@ -74,7 +77,7 @@
                                         <a
                                             href="{{ route('bookings.show', $booking->id) }}"
                                             title="Customer: {{ $booking->customer_name }} | Car: {{ $booking->car->make }} {{ $booking->car->model }} | Time: {{ $startTime }} - {{ $endTime }}"
-                                            class="block truncate rounded px-1 py-1 text-[10px] font-medium transition-all duration-200 hover:scale-[1.02] hover:opacity-80 sm:px-2 sm:text-xs {{ $bookingColor }} {{ $bookingStatusClass }}"
+                                            class="block truncate rounded border px-1 py-1 text-[10px] font-medium transition-all duration-200 hover:scale-[1.02] hover:opacity-80 sm:px-2 sm:text-xs {{ $bookingStatusColor }} {{ $bookingStatusClass }}"
                                         >
                                             {{ $booking->car->model }} - {{ $booking->customer_name }}
                                         </a>

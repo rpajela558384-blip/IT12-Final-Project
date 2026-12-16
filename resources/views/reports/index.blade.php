@@ -84,13 +84,13 @@
                 )->values();
                 $bookingStatusValues = $bookingStatusBreakdown->pluck('total')->values();
                 $bookingStatusColors = $bookingStatusBreakdown->map(fn ($statusSummary) => match ($statusSummary->status) {
-                    'Finished' => '#16a34a',
-                    'Ongoing' => '#15803d',
-                    'Upcoming' => '#94a3b8',
-                    'Cancelled' => '#64748b',
-                    'Overdue' => '#b91c1c',
-                    'Needs Attention' => '#ca8a04',
-                    default => '#6b7280',
+                    'Finished' => '#22c55e',
+                    'Ongoing' => '#059669',
+                    'Upcoming' => '#3b82f6',
+                    'Cancelled' => '#a3a3a3',
+                    'Overdue' => '#dc2626',
+                    'Needs Attention' => '#d97706',
+                    default => '#64748b',
                 })->values();
             @endphp
 

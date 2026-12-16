@@ -48,9 +48,12 @@
                 $startMileage = $startMileage ?? $booking->start_mileage;
                 $returnMileage = $returnMileage ?? $booking->return_mileage;
                 $statusBadgeClass = match ($booking->status) {
-                    'Finished' => 'border-green-200 bg-green-50 text-green-700 dark:border-green-900/70 dark:bg-green-950/60 dark:text-green-300',
-                    'Overdue', 'Needs Attention', 'Cancelled' => 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300',
-                    'Ongoing' => 'border-green-200 bg-green-50 text-green-700 dark:border-green-900/70 dark:bg-green-950/60 dark:text-green-300',
+                    'Upcoming' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
+                    'Ongoing' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
+                    'Overdue' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
+                    'Needs Attention' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
+                    'Finished' => 'bg-transparent text-green-700 border-green-400 dark:text-green-300 dark:border-green-700',
+                    'Cancelled' => 'bg-transparent text-neutral-600 border-neutral-400 dark:text-neutral-300 dark:border-neutral-600',
                     default => 'border-neutral-200 bg-neutral-50 text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300',
                 };
             @endphp
@@ -331,7 +334,9 @@
                     </table>
                 </div>
 
-                @if ($balance > 0)
+                @if ($booking->status === 'Cancelled')
+                    <p class="mt-6 border-t border-neutral-200 pt-5 text-sm text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">{{ __('Payments are not accepted for cancelled bookings.') }}</p>
+                @elseif ($balance > 0)
                     <form method="POST" action="{{ route('payments.store', $booking) }}" class="mt-6 space-y-5 border-t border-neutral-200 pt-6 dark:border-neutral-800">
                         @csrf
                         <h4 class="font-semibold text-neutral-800 dark:text-neutral-100">{{ __('Record a Payment') }}</h4>
