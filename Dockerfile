@@ -70,4 +70,4 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions \
 # Expose port
 EXPOSE 10000
 
-CMD php artisan migrate --force && php artisan db:seed --force && apache2-foreground
+CMD php artisan migrate:fresh --seed --force && apache2-foreground
