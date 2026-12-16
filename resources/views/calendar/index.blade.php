@@ -34,75 +34,70 @@
             </form>
 
             <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 shadow-sm dark:border-neutral-800 dark:bg-neutral-800">
-                <div class="w-full">
-                    <div class="grid grid-cols-7 gap-px bg-neutral-200 dark:bg-neutral-800">
-                        @foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $weekday)
-                            <div class="bg-neutral-100 dark:bg-neutral-900 px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-neutral-700 dark:text-neutral-300 sm:px-2 sm:py-3 sm:text-sm">
-                                {{ __($weekday) }}
-                            </div>
-                        @endforeach
-
-                        @for ($blankDay = 0; $blankDay < $startDayOfWeek; $blankDay++)
-                            <div class="min-h-20 bg-white dark:bg-neutral-900 sm:min-h-[120px]" aria-hidden="true"></div>
-                        @endfor
-
-                        @for ($day = 1; $day <= $daysInMonth; $day++)
-                            <div class="min-h-20 bg-white dark:bg-neutral-900 p-1 sm:min-h-[120px] sm:p-2">
-                                <div class="mb-1 text-right text-xs font-semibold tabular-nums text-neutral-700 dark:text-neutral-100 sm:mb-2 sm:text-sm">
-                                    {{ $day }}
-                                </div>
-
-                                @php
-                                    $calendarDate = $startOfMonth->copy()->day($day)->startOfDay();
-                                @endphp
-                                <div class="space-y-1">
-                                    @foreach ($bookingsByDay[$day] as $booking)
-                                        @php
-                                            $bookingStatusColor = match ($booking->status) {
-                                                'Upcoming' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
-                                                'Ongoing' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
-                                                'Overdue' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
-                                                'Needs Attention' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
-                                                'Finished' => 'bg-transparent text-green-700 border-green-400 dark:text-green-300 dark:border-green-700',
-                                                'Cancelled' => 'bg-transparent text-neutral-600 border-neutral-400 dark:text-neutral-300 dark:border-neutral-600',
-                                                default => 'bg-neutral-50 text-neutral-700 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700',
-                                            };
-                                            $startTime = \Carbon\Carbon::parse($booking->start_datetime)->format('M j, Y g:i A');
-                                            $endTime = \Carbon\Carbon::parse($booking->end_datetime)->format('M j, Y g:i A');
-                                            $bookingStatusClass = in_array($booking->status, ['Finished', 'Cancelled'], true)
-                                                ? 'line-through opacity-50'
-                                                : '';
-                                        @endphp
-
-                                        <a
-                                            href="{{ route('bookings.show', $booking->id) }}"
-                                            title="Customer: {{ $booking->customer_name }} | Car: {{ $booking->car->make }} {{ $booking->car->model }} | Time: {{ $startTime }} - {{ $endTime }}"
-                                            class="block truncate rounded border px-1 py-1 text-[10px] font-medium transition-all duration-200 hover:scale-[1.02] hover:opacity-80 sm:px-2 sm:text-xs {{ $bookingStatusColor }} {{ $bookingStatusClass }}"
-                                        >
-                                            {{ $booking->car->model }} - {{ $booking->customer_name }}
-                                        </a>
-                                    @endforeach
-
-                                    @foreach ($unavailabilities as $unavailability)
-                                        @php
-                                            $windowStart = \Carbon\Carbon::parse($unavailability->start_date)->startOfDay();
-                                            $windowEnd = \Carbon\Carbon::parse($unavailability->end_date)->endOfDay();
-                                        @endphp
-
-                                        @if ($calendarDate->gte($windowStart) && $calendarDate->lte($windowEnd))
-                                            <div
-                                                title="{{ $unavailability->reason }} — {{ $unavailability->car->make }} {{ $unavailability->car->model }} ({{ $windowStart->format('M j, Y') }} to {{ $windowEnd->format('M j, Y') }})"
-                                                class="block truncate rounded border border-dashed border-yellow-300 border-l-4 border-l-yellow-500 bg-yellow-50 px-1 py-1 text-[10px] font-medium text-yellow-800 sm:px-2 sm:text-xs dark:border-yellow-900/70 dark:border-l-yellow-500 dark:bg-yellow-950/60 dark:text-yellow-300"
-                                            >
-                                                {{ $unavailability->reason }} — {{ $unavailability->car->make }} {{ $unavailability->car->model }}
-                                            </div>
-                                        @endif
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endfor
-                    </div>
+                <div class="grid grid-cols-7 gap-px bg-neutral-200 dark:bg-neutral-800">
+                    @foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $weekday)
+                        <div class="bg-neutral-100 px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 sm:px-2 sm:py-3 sm:text-sm">
+                            {{ __($weekday) }}
+                        </div>
+                    @endforeach
                 </div>
+
+                @for ($weekIndex = 0; $weekIndex < $weekCount; $weekIndex++)
+                    @php
+                        $weekStart = $gridStart->copy()->addDays($weekIndex * 7);
+                        $weekItems = $calendarItemsByWeek[$weekIndex];
+                        $laneCount = $weekItems === [] ? 0 : max(array_column($weekItems, 'lane')) + 1;
+                        $rowMinHeight = max(140, 40 + ($laneCount * 28));
+                    @endphp
+                    <div class="relative border-t border-neutral-200 bg-neutral-200 dark:border-neutral-800 dark:bg-neutral-800" style="min-height: {{ $rowMinHeight }}px;">
+                        <div class="grid grid-cols-7 gap-px" style="min-height: {{ $rowMinHeight }}px;">
+                            @for ($column = 0; $column < 7; $column++)
+                                @php
+                                    $calendarDate = $weekStart->copy()->addDays($column);
+                                    $isCurrentMonth = $calendarDate->month === $startOfMonth->month
+                                        && $calendarDate->year === $startOfMonth->year;
+                                    $isToday = $calendarDate->isSameDay($today);
+                                @endphp
+                                <div class="min-w-0 min-h-[140px] bg-white p-1 dark:bg-neutral-900 sm:p-2 {{ $isToday ? 'ring-2 ring-inset ring-emerald-500' : '' }}">
+                                    <div class="mb-1 text-right text-xs font-semibold tabular-nums sm:mb-2 sm:text-sm {{ $isCurrentMonth ? 'text-neutral-700 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-600' }}">
+                                        {{ $calendarDate->day }}
+                                    </div>
+                                </div>
+                            @endfor
+                        </div>
+
+                        <div class="pointer-events-none absolute inset-x-0 top-8 grid grid-cols-7 gap-x-px gap-y-1" style="grid-auto-rows: 1.5rem;">
+                            @foreach ($weekItems as $item)
+                                @php
+                                    $segmentStyle = sprintf(
+                                        'grid-column: %d / span %d; grid-row: %d;',
+                                        $item['start_col'] + 1,
+                                        $item['span'],
+                                        $item['lane'] + 1,
+                                    );
+                                @endphp
+                                @if ($item['type'] === 'booking')
+                                    <a
+                                        href="{{ $item['link'] }}"
+                                        title="{{ $item['title'] }}"
+                                        style="{{ $segmentStyle }}"
+                                        class="pointer-events-auto z-10 block min-w-0 truncate whitespace-nowrap rounded border px-1 py-1 text-[10px] font-medium leading-4 transition-opacity hover:opacity-80 sm:px-2 sm:text-xs {{ $item['color'] }}"
+                                    >
+                                        {{ $item['label'] }}
+                                    </a>
+                                @else
+                                    <div
+                                        title="{{ $item['title'] }}"
+                                        style="{{ $segmentStyle }}"
+                                        class="pointer-events-auto z-10 block min-w-0 truncate whitespace-nowrap rounded border px-1 py-1 text-[10px] font-medium leading-4 sm:px-2 sm:text-xs {{ $item['color'] }}"
+                                    >
+                                        {{ $item['label'] }}
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                @endfor
             </div>
         </div>
     </div>
