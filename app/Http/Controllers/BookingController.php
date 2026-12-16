@@ -411,12 +411,10 @@ class BookingController extends Controller
                 'base_rate' => $baseRate,
                 'id_type' => $validated['id_type'],
                 'id_number' => $validated['id_number'],
+                'id_image_path' => $validated['id_image_path'],
                 'agreement_signed' => $validated['agreement_signed'],
                 'destination_acknowledged' => $validated['destination_acknowledged'],
             ];
-            if ($idImagePath !== null) {
-                $bookingFields['id_image_path'] = $idImagePath;
-            }
             if ($validated['agreement_signed'] && (! $booking->agreement_signed || $booking->signed_at === null)) {
                 $bookingFields['signed_at'] = now();
                 $bookingFields['signed_by'] = Auth::id();
@@ -1066,7 +1064,7 @@ class BookingController extends Controller
                 'rate_type' => $rateType,
                 'status' => 'Upcoming',
                 'destination' => $validated['destination_type'] === 'Other' ? $validated['destination'] : null,
-                'id_image_path' => $idImagePath,
+                'id_image_path' => $validated['id_image_path'],
                 'agreement_signed' => $agreementSigned,
                 'destination_acknowledged' => $destinationAcknowledged,
                 'signed_at' => $agreementSigned ? now() : null,
@@ -1107,6 +1105,10 @@ class BookingController extends Controller
             $customer = Customer::query()
                 ->lockForUpdate()
                 ->findOrFail($customerId);
+
+            if ($idImagePath !== null) {
+                $customer->update(['id_image_path' => $idImagePath]);
+            }
         } else {
             $customer = Customer::query()->create([
                 'name' => $validated['customer_name'],
@@ -1123,6 +1125,9 @@ class BookingController extends Controller
         $validated['customer_contact'] = $customer->contact;
         $validated['id_type'] = $customer->id_type;
         $validated['id_number'] = $customer->id_number;
+        $validated['id_image_path'] = $customerId
+            ? $customer->id_image_path
+            : ($customer->id_image_path ?? $fallbackImagePath);
 
         return $customer;
     }
@@ -1165,6 +1170,9 @@ class BookingController extends Controller
                 ? Carbon::parse($lastBookingDate)->toDateString()
                 : null,
             'outstanding_balance' => round($outstandingBalanceCents / 100, 2),
+            'id_image_url' => $customer->id_image_path
+                ? asset('storage/'.$customer->id_image_path)
+                : null,
         ];
     }
 

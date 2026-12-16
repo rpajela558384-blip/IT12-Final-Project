@@ -243,12 +243,15 @@
 
                     <div>
                         <x-input-label for="id_image" :value="__('ID Photo')" />
-                        @if ($booking->id_image_path)
-                            <a href="{{ asset('storage/'.$booking->id_image_path) }}" target="_blank" class="mt-1 inline-block text-sm font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-300">
-                                {{ __('View current ID photo') }}
+                        <div id="customer-id-image-preview" hidden class="hidden mt-2 rounded-md border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900">
+                            <p class="mb-2 text-xs font-medium text-neutral-600 dark:text-neutral-400">{{ __('Existing customer ID photo') }}</p>
+                            <a id="customer-id-image-link" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-3 text-sm font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-300">
+                                <img id="customer-id-image" alt="{{ __('Customer ID photo preview') }}" class="h-16 w-24 rounded border border-neutral-200 object-cover dark:border-neutral-700" />
+                                <span>{{ __('View full-size image') }}</span>
                             </a>
-                        @endif
+                        </div>
                         <input id="id_image" name="id_image" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="mt-2 block w-full rounded-md border border-neutral-300 text-sm text-neutral-700 file:mr-4 file:border-0 file:bg-neutral-100 file:px-4 file:py-2 file:text-neutral-700 hover:file:bg-neutral-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:file:bg-neutral-700 dark:file:text-neutral-100" />
+                        <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('For an existing customer, leave blank to keep their saved ID photo or choose a replacement.') }}</p>
                         <x-input-error :messages="$errors->get('id_image')" class="mt-2" />
                     </div>
 
@@ -368,16 +371,33 @@
                         const contact = form.querySelector('#customer_contact');
                         const idType = form.querySelector('#id_type');
                         const idNumber = form.querySelector('#id_number');
+                        const idImagePreview = form.querySelector('#customer-id-image-preview');
+                        const idImageLink = form.querySelector('#customer-id-image-link');
+                        const idImage = form.querySelector('#customer-id-image');
                         const bookingCount = history.querySelector('[data-customer-booking-count]');
                         const lastBooking = history.querySelector('[data-customer-last-booking]');
                         const outstanding = history.querySelector('[data-customer-outstanding]');
                         const initialCustomer = @js($selectedCustomerData);
+                        const fallbackIdImageUrl = @js(!$selectedCustomerData && $booking->id_image_path ? asset('storage/'.$booking->id_image_path) : null);
                         let timer;
                         let requestId = 0;
 
                         function setVisible(element, visible) {
                             element.hidden = !visible;
                             element.classList.toggle('hidden', !visible);
+                        }
+
+                        function showCustomerIdImage(url) {
+                            if (!url) {
+                                idImageLink.removeAttribute('href');
+                                idImage.removeAttribute('src');
+                                setVisible(idImagePreview, false);
+                                return;
+                            }
+
+                            idImageLink.href = url;
+                            idImage.src = url;
+                            setVisible(idImagePreview, true);
                         }
 
                         function setCustomerFieldsReadOnly(readOnly) {
@@ -430,6 +450,7 @@
                             contact.value = customer.contact;
                             idType.value = customer.id_type || '';
                             idNumber.value = customer.id_number || '';
+                            showCustomerIdImage(customer.id_image_url);
                             setCustomerFieldsReadOnly(true);
                             setVisible(newCustomerButton, true);
                             bookingCount.textContent = customer.booking_count;
@@ -455,6 +476,7 @@
                                 idType.value = '';
                                 idNumber.value = '';
                             }
+                            showCustomerIdImage(null);
                             setCustomerFieldsReadOnly(false);
                             setVisible(newCustomerButton, false);
                             setVisible(history, false);
@@ -493,6 +515,7 @@
                             contact.value = '';
                             idType.value = '';
                             idNumber.value = '';
+                            showCustomerIdImage(null);
                             setCustomerFieldsReadOnly(false);
                             setVisible(newCustomerButton, false);
                             setVisible(history, false);
@@ -502,7 +525,11 @@
                             name.focus();
                         });
 
-                        if (initialCustomer) selectCustomer(initialCustomer);
+                        if (initialCustomer) {
+                            selectCustomer(initialCustomer);
+                        } else {
+                            showCustomerIdImage(fallbackIdImageUrl);
+                        }
                     })();
                 </script>
             </div>
