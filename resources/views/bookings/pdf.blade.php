@@ -56,6 +56,14 @@
             font-size: 16px;
             font-weight: bold;
         }
+
+        .payment-table {
+            font-size: 12px;
+        }
+
+        .payment-table th {
+            width: auto;
+        }
     </style>
 </head>
 <body>
@@ -91,8 +99,47 @@
                 <td>{{ \Carbon\Carbon::parse($booking->end_datetime)->format('M j, Y g:i A') }}</td>
             </tr>
             <tr class="total">
-                <th>Total Price</th>
+                <th>Total Charge</th>
                 <td>PHP {{ number_format($totalPrice, 2) }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>Payments</h2>
+    <table class="payment-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Reference No</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($booking->payments as $payment)
+                <tr>
+                    <td>{{ \Carbon\Carbon::parse($payment->paid_at)->format('M j, Y g:i A') }}</td>
+                    <td>{{ $payment->method }}</td>
+                    <td>{{ $payment->reference_no ?: '—' }}</td>
+                    <td>PHP {{ number_format((float) $payment->amount, 2) }}</td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="4">No payments recorded.</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <table>
+        <tbody>
+            <tr>
+                <th>Amount Paid</th>
+                <td>PHP {{ number_format($amountPaid, 2) }}</td>
+            </tr>
+            <tr class="total">
+                <th>Balance</th>
+                <td>PHP {{ number_format($balance, 2) }}</td>
             </tr>
         </tbody>
     </table>

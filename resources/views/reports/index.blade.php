@@ -14,6 +14,8 @@
                     @csrf
                     <input type="hidden" name="pie_chart_image" id="pie_chart_image">
                     <input type="hidden" name="bar_chart_image" id="bar_chart_image">
+                    <input type="hidden" name="start_date" value="{{ $startDate->toDateString() }}">
+                    <input type="hidden" name="end_date" value="{{ $endDate->toDateString() }}">
                 </form>
             <form method="GET" action="{{ route('reports.index') }}" class="mb-8 flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:flex-wrap sm:items-end">
                 <div>
@@ -29,7 +31,7 @@
                 </button>
             </form>
 
-            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
                     <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Finished Bookings') }}</h3>
                     <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">{{ number_format($totalBookings) }}</p>
@@ -39,6 +41,18 @@
                     <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Revenue') }}</h3>
                     <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">PHP {{ number_format($totalRevenue, 2) }}</p>
                     <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Late fees included.') }}</p>
+                </section>
+
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Total Collected') }}</h3>
+                    <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">PHP {{ number_format($totalCollected, 2) }}</p>
+                    <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Payments received in this date range.') }}</p>
+                </section>
+
+                <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">
+                    <h3 class="text-sm font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{{ __('Outstanding Balance') }}</h3>
+                    <p class="mt-3 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">PHP {{ number_format($outstandingBalance, 2) }}</p>
+                    <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Remaining balance on finished bookings.') }}</p>
                 </section>
 
                 <section class="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900">

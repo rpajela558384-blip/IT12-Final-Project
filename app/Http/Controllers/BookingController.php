@@ -9,6 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -71,6 +72,79 @@ class BookingController extends Controller
         return view('bookings.create', compact('cars'));
     }
 
+    public function quote(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'car_id' => ['required', 'integer', Rule::exists('cars', 'id')],
+            'start_datetime' => ['required', 'date'],
+            'end_datetime' => ['required', 'date', 'after:start_datetime'],
+            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Other'])],
+            'rate_type' => [
+                'required',
+                Rule::in($request->input('destination_type') === 'Other' ? ['Fixed', 'Bracketed'] : ['Standard']),
+            ],
+            'custom_rate' => ['nullable', 'required_if:destination_type,Other', 'numeric', 'min:0', 'max:999999.99'],
+        ]);
+
+        $car = Car::query()->findOrFail($validated['car_id']);
+        $start = Carbon::parse($validated['start_datetime']);
+        $end = Carbon::parse($validated['end_datetime']);
+        $totalHours = ($end->getTimestamp() - $start->getTimestamp()) / 3600;
+        $bracketCount = max(1, (int) ceil($totalHours / 12));
+        $carName = trim($car->make.' '.$car->model);
+
+        if ($validated['destination_type'] === 'Other') {
+            $customRate = (float) $validated['custom_rate'];
+
+            if ($validated['rate_type'] === 'Fixed') {
+                $total = $customRate;
+                $breakdown = sprintf(
+                    '%s · Other · Fixed rate %s',
+                    $carName,
+                    '₱'.number_format($total, 2, '.', ','),
+                );
+                $message = __('Fixed rate of PHP :amount.', [
+                    'amount' => number_format($total, 2, '.', ','),
+                ]);
+            } else {
+                $total = $customRate * $bracketCount;
+                $breakdown = sprintf(
+                    '%s · Other · %d × %s = %s',
+                    $carName,
+                    $bracketCount,
+                    '₱'.number_format($customRate, 2, '.', ','),
+                    '₱'.number_format($total, 2, '.', ','),
+                );
+                $message = __('Bracketed rate of PHP :amount per 12-hour bracket × :count brackets.', [
+                    'amount' => number_format($customRate, 2, '.', ','),
+                    'count' => $bracketCount,
+                ]);
+            }
+        } else {
+            $bracket = $totalHours < 12 ? 'Under 12 Hours' : '12-24 Hours';
+            $rate = $this->configuredRate($car, $validated['destination_type'], $bracket, 'destination_type');
+            $total = $rate * $bracketCount;
+            $breakdown = sprintf(
+                '%s · %s · %d × %s = %s',
+                $carName,
+                $validated['destination_type'],
+                $bracketCount,
+                '₱'.number_format($rate, 2, '.', ','),
+                '₱'.number_format($total, 2, '.', ','),
+            );
+            $message = __('Standard rate of PHP :amount per bracket × :count brackets.', [
+                'amount' => number_format($rate, 2, '.', ','),
+                'count' => $bracketCount,
+            ]);
+        }
+
+        return response()->json([
+            'total' => round($total, 2),
+            'breakdown' => $breakdown,
+            'message' => $message,
+        ]);
+    }
+
     public function edit(Booking $booking): View
     {
         $this->ensureBookingIsEditable($booking);
@@ -105,15 +179,45 @@ class BookingController extends Controller
                     ->orWhere('id', $booking->car_id)),
             ],
             'customer_name' => ['required', 'string', 'max:255'],
-            'customer_contact' => ['required', 'string', 'max:255'],
-            'destination' => ['nullable', 'string', 'max:255'],
-            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Custom'])],
-            'rate_type' => ['nullable', 'required_if:destination_type,Custom', Rule::in(['Fixed', 'Bracketed'])],
-            'custom_rate' => ['nullable', 'required_if:destination_type,Custom', 'decimal:0,2', 'min:0', 'max:999999.99'],
+            'customer_contact' => ['required', 'regex:/^09[0-9]{9}$/'],
+            'destination' => ['nullable', 'required_if:destination_type,Other', 'string'],
+            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Other'])],
+            'rate_type' => [
+                'required',
+                Rule::in($request->input('destination_type') === 'Other' ? ['Fixed', 'Bracketed'] : ['Standard']),
+            ],
+            'custom_rate' => ['nullable', 'required_if:destination_type,Other', 'decimal:0,2', 'min:0', 'max:999999.99'],
+            'start_mileage' => ['nullable', 'integer', 'min:0'],
             'start_datetime' => ['required', 'date'],
-            'end_datetime' => ['required', 'date', 'after:start_datetime'],
+            'end_datetime' => [
+                'bail',
+                'required',
+                'date',
+                'after:start_datetime',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                    $startDateTime = $request->input('start_datetime');
+                    if (! is_string($startDateTime) || ! is_string($value)) {
+                        return;
+                    }
+
+                    $startTimestamp = strtotime($startDateTime);
+                    $endTimestamp = strtotime($value);
+                    if (
+                        $startTimestamp !== false
+                        && $endTimestamp !== false
+                        && $endTimestamp < $startTimestamp + (12 * 60 * 60)
+                    ) {
+                        $fail('The minimum rental duration is 12 hours.');
+                    }
+                },
+            ],
             'rental_type' => ['required', Rule::in(['Self-Drive', 'With Driver'])],
             'driver_name' => ['nullable', 'required_if:rental_type,With Driver', 'string', 'max:255'],
+            'id_type' => ['required', Rule::in(['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'])],
+            'id_number' => ['required', 'string', 'max:100'],
+            'id_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'agreement_signed' => ['nullable', 'boolean'],
+            'destination_acknowledged' => ['nullable', 'boolean'],
             'previous_car_status' => [
                 Rule::requiredIf(fn (): bool => (int) $request->input('car_id') !== (int) $booking->car_id),
                 Rule::in(['Available', 'Unavailable']),
@@ -124,16 +228,21 @@ class BookingController extends Controller
                 Rule::in(['Maintenance', 'Personal Use']),
             ],
         ]);
-        $validated['destination'] = $validated['destination'] ?? null;
-        $validated['custom_rate'] = $validated['custom_rate'] ?? null;
-        $validated['rate_type'] = $validated['destination_type'] === 'Custom' ? $validated['rate_type'] : null;
+        $validated['destination'] = $validated['destination_type'] === 'Other' ? ($validated['destination'] ?? null) : null;
+        $validated['custom_rate'] = $validated['destination_type'] === 'Other' ? ($validated['custom_rate'] ?? null) : null;
         $validated['driver_name'] = $validated['driver_name'] ?? null;
+        $validated['agreement_signed'] = $request->boolean('agreement_signed');
+        $validated['destination_acknowledged'] = $request->boolean('destination_acknowledged');
+        unset($validated['id_image']);
+        $idImagePath = $request->hasFile('id_image')
+            ? $request->file('id_image')->store('ids', 'public')
+            : null;
 
         $start = Carbon::parse($validated['start_datetime']);
         $end = Carbon::parse($validated['end_datetime']);
         $totalHours = ($end->getTimestamp() - $start->getTimestamp()) / 3600;
 
-        DB::transaction(function () use ($booking, $validated, $start, $end, $totalHours): void {
+        DB::transaction(function () use ($booking, $validated, $start, $end, $totalHours, $idImagePath): void {
             $booking = Booking::query()
                 ->lockForUpdate()
                 ->findOrFail($booking->id);
@@ -175,13 +284,18 @@ class BookingController extends Controller
             $rateInputsChanged = $carChanged
                 || $validated['destination'] !== $booking->destination
                 || $validated['destination_type'] !== $booking->destination_type
+                || $validated['rate_type'] !== $booking->rate_type
+                || ($validated['custom_rate'] === null ? null : (float) $validated['custom_rate'])
+                    !== ($booking->custom_rate === null ? null : (float) $booking->custom_rate)
                 || ! $start->equalTo(Carbon::parse($booking->start_datetime))
                 || ! $end->equalTo(Carbon::parse($booking->end_datetime));
 
-            if ($validated['destination_type'] === 'Custom') {
+            if ($validated['destination_type'] === 'Other') {
                 $customRate = $validated['custom_rate'];
                 $rateType = $validated['rate_type'];
-                $baseRate = 0;
+                $baseRate = $rateType === 'Fixed'
+                    ? (float) $customRate
+                    : (float) $customRate * ceil($totalHours / 12);
             } else {
                 $baseRate = $rateInputsChanged
                     ? $this->calculateBaseRate(
@@ -191,7 +305,7 @@ class BookingController extends Controller
                     )
                     : $booking->base_rate;
                 $customRate = null;
-                $rateType = null;
+                $rateType = 'Standard';
             }
 
             if ($carChanged) {
@@ -227,7 +341,7 @@ class BookingController extends Controller
             $oldCustomRate = $booking->custom_rate === null ? null : (float) $booking->custom_rate;
             $oldRentalType = $booking->rental_type;
 
-            $booking->update([
+            $bookingFields = [
                 'car_id' => $newCar->id,
                 'customer_name' => $validated['customer_name'],
                 'customer_contact' => $validated['customer_contact'],
@@ -237,12 +351,25 @@ class BookingController extends Controller
                 'custom_rate' => $customRate,
                 'start_datetime' => $start,
                 'end_datetime' => $end,
+                'start_mileage' => $validated['start_mileage'] ?? null,
                 'rental_type' => $validated['rental_type'],
                 'driver_name' => $validated['rental_type'] === 'With Driver'
                     ? $validated['driver_name']
                     : null,
                 'base_rate' => $baseRate,
-            ]);
+                'id_type' => $validated['id_type'],
+                'id_number' => $validated['id_number'],
+                'agreement_signed' => $validated['agreement_signed'],
+                'destination_acknowledged' => $validated['destination_acknowledged'],
+            ];
+            if ($idImagePath !== null) {
+                $bookingFields['id_image_path'] = $idImagePath;
+            }
+            if ($validated['agreement_signed'] && (! $booking->agreement_signed || $booking->signed_at === null)) {
+                $bookingFields['signed_at'] = now();
+                $bookingFields['signed_by'] = Auth::id();
+            }
+            $booking->update($bookingFields);
 
             // FORCE STATUS RESET: If the booking was stuck in Needs Attention, move it back to Upcoming
             if ($booking->status === 'Needs Attention') {
@@ -274,8 +401,8 @@ class BookingController extends Controller
             }
             $newCustomRate = $customRate === null ? null : (float) $customRate;
             if ($oldRateType !== $rateType || $oldCustomRate !== $newCustomRate) {
-                $changes[] = $rateType === null
-                    ? 'the custom rate was removed'
+                $changes[] = $rateType === 'Standard'
+                    ? 'the rate classification changed to Standard'
                     : sprintf(
                         'the %s custom rate was set to PHP %s',
                         strtolower($rateType),
@@ -306,19 +433,79 @@ class BookingController extends Controller
     {
         Booking::updateStatuses();
         $booking->refresh();
-        $booking->load('car', 'creator');
+        $booking->load('car', 'creator', 'signer', 'payments.recorder');
 
-        return view('bookings.show', compact('booking'));
+        $totalChargeCents = $this->totalChargeInCents($booking);
+        $amountPaidCents = (int) round((float) $booking->payments->sum('amount') * 100);
+        $totalCharge = $totalChargeCents / 100;
+        $amountPaid = $amountPaidCents / 100;
+        $balance = max(0, $totalChargeCents - $amountPaidCents) / 100;
+
+        return view('bookings.show', compact('booking', 'totalCharge', 'amountPaid', 'balance'));
+    }
+
+    public function storePayment(Request $request, Booking $booking): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999.99'],
+            'method' => ['required', Rule::in(['Cash', 'Bank Transfer', 'GCash'])],
+            'reference_no' => ['nullable', 'string', 'max:255'],
+            'paid_at' => ['required', 'date'],
+        ]);
+
+        DB::transaction(function () use ($booking, $validated): void {
+            $lockedBooking = Booking::query()
+                ->lockForUpdate()
+                ->findOrFail($booking->id);
+            $totalChargeCents = $this->totalChargeInCents($lockedBooking);
+            $amountPaidCents = (int) round((float) $lockedBooking->payments()->sum('amount') * 100);
+            $remainingBalanceCents = max(0, $totalChargeCents - $amountPaidCents);
+            $paymentAmountCents = (int) round((float) $validated['amount'] * 100);
+
+            if ($paymentAmountCents > $remainingBalanceCents) {
+                throw ValidationException::withMessages([
+                    'amount' => __('Payment cannot exceed the remaining balance of PHP :balance.', [
+                        'balance' => number_format($remainingBalanceCents / 100, 2, '.', ','),
+                    ]),
+                ]);
+            }
+
+            if ($amountPaidCents === 0) {
+                $minimumPaymentCents = (int) round($totalChargeCents * 0.2);
+
+                if ($paymentAmountCents < $minimumPaymentCents) {
+                    throw ValidationException::withMessages([
+                        'amount' => __('The first payment must be at least 20% of the total charge (PHP :minimum).', [
+                            'minimum' => number_format($minimumPaymentCents / 100, 2, '.', ','),
+                        ]),
+                    ]);
+                }
+            }
+
+            $lockedBooking->payments()->create([
+                'amount' => $validated['amount'],
+                'method' => $validated['method'],
+                'reference_no' => $validated['reference_no'] ?? null,
+                'paid_at' => $validated['paid_at'],
+                'recorded_by' => Auth::id(),
+            ]);
+        });
+
+        return redirect()->route('bookings.show', $booking)->with('success', __('Payment recorded successfully.'));
     }
 
     public function downloadPdf(Booking $booking)
     {
-        $booking->load('car');
+        $booking->load('car', 'payments');
 
-        $totalPrice = (float) ($booking->custom_rate ?? $booking->base_rate)
+        $totalPrice = (float) $booking->base_rate
             + (! $booking->is_waived ? (float) ($booking->extra_charge_computed ?? 0) : 0);
+        $amountPaidCents = (int) round((float) $booking->payments->sum('amount') * 100);
+        $amountPaid = $amountPaidCents / 100;
+        $totalPriceCents = (int) round($totalPrice * 100);
+        $balance = max(0, $totalPriceCents - $amountPaidCents) / 100;
 
-        return Pdf::loadView('bookings.pdf', compact('booking', 'totalPrice'))
+        return Pdf::loadView('bookings.pdf', compact('booking', 'totalPrice', 'amountPaid', 'balance'))
             ->download('NAIRUD_Booking_Receipt_'.$booking->id.'.pdf');
     }
 
@@ -470,13 +657,15 @@ class BookingController extends Controller
             $oldBaseRate = $booking->base_rate;
             $baseRate = $booking->base_rate;
 
-            if ($booking->destination_type !== 'Custom') {
+            if ($booking->rate_type === 'Standard') {
                 $baseRate = $this->calculateBaseRate(
                     $car,
                     $booking->destination_type,
                     $newDurationHours,
                     'new_end_datetime',
                 );
+            } elseif ($booking->rate_type === 'Bracketed') {
+                $baseRate = (float) $booking->custom_rate * ceil($newDurationHours / 12);
             }
 
             $hasConflict = Booking::query()
@@ -525,6 +714,8 @@ class BookingController extends Controller
     {
         $validated = $request->validate([
             'actual_return_datetime' => ['required', 'date'],
+            'return_mileage' => ['nullable', 'integer', 'min:0'],
+            'return_condition' => ['nullable', 'string', 'max:500'],
             'car_status' => ['required', Rule::in(['Available', 'Unavailable'])],
             'unavailable_reason' => [
                 'nullable',
@@ -551,6 +742,8 @@ class BookingController extends Controller
             $bookingUpdates = [
                 'actual_return_datetime' => $actualReturn,
                 'status' => 'Finished',
+                'return_mileage' => $validated['return_mileage'] ?? null,
+                'return_condition' => $validated['return_condition'] ?? null,
             ];
             $scheduledEnd = Carbon::parse($booking->end_datetime);
 
@@ -642,22 +835,58 @@ class BookingController extends Controller
                     ->where('is_disabled', false)),
             ],
             'customer_name' => ['required', 'string', 'max:255'],
-            'customer_contact' => ['required', 'string', 'max:255'],
-            'destination' => ['nullable', 'string', 'max:255'],
-            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Custom'])],
-            'rate_type' => ['nullable', 'required_if:destination_type,Custom', Rule::in(['Fixed', 'Bracketed'])],
+            'customer_contact' => ['required', 'regex:/^09[0-9]{9}$/'],
+            'destination' => ['nullable', 'required_if:destination_type,Other', 'string'],
+            'destination_type' => ['required', Rule::in(['Within Davao', 'Outside Davao', 'Other'])],
+            'rate_type' => [
+                'required',
+                Rule::in($request->input('destination_type') === 'Other' ? ['Fixed', 'Bracketed'] : ['Standard']),
+            ],
             'start_datetime' => ['required', 'date', 'after:now'],
-            'end_datetime' => ['required', 'date', 'after:start_datetime'],
+            'start_mileage' => ['nullable', 'integer', 'min:0'],
+            'end_datetime' => [
+                'bail',
+                'required',
+                'date',
+                'after:start_datetime',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                    $startDateTime = $request->input('start_datetime');
+                    if (! is_string($startDateTime) || ! is_string($value)) {
+                        return;
+                    }
+
+                    $startTimestamp = strtotime($startDateTime);
+                    $endTimestamp = strtotime($value);
+                    if (
+                        $startTimestamp !== false
+                        && $endTimestamp !== false
+                        && $endTimestamp < $startTimestamp + (12 * 60 * 60)
+                    ) {
+                        $fail('The minimum rental duration is 12 hours.');
+                    }
+                },
+            ],
             'rental_type' => ['required', Rule::in(['Self-Drive', 'With Driver'])],
             'driver_name' => ['nullable', 'required_if:rental_type,With Driver', 'string', 'max:255'],
-            'custom_rate' => ['nullable', 'required_if:destination_type,Custom', 'decimal:0,2', 'min:0', 'max:999999.99'],
+            'custom_rate' => ['nullable', 'required_if:destination_type,Other', 'decimal:0,2', 'min:0', 'max:999999.99'],
+            'id_type' => ['required', Rule::in(['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'])],
+            'id_number' => ['required', 'string', 'max:100'],
+            'id_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'agreement_signed' => ['nullable', 'boolean'],
+            'destination_acknowledged' => ['nullable', 'boolean'],
         ]);
+        $agreementSigned = $request->boolean('agreement_signed');
+        $destinationAcknowledged = $request->boolean('destination_acknowledged');
+        unset($validated['id_image']);
+        $idImagePath = $request->hasFile('id_image')
+            ? $request->file('id_image')->store('ids', 'public')
+            : null;
 
         $start = Carbon::parse($validated['start_datetime']);
         $end = Carbon::parse($validated['end_datetime']);
         $totalHours = ($end->getTimestamp() - $start->getTimestamp()) / 3600;
 
-        DB::transaction(function () use ($validated, $start, $end, $totalHours): void {
+        DB::transaction(function () use ($validated, $start, $end, $totalHours, $idImagePath, $agreementSigned, $destinationAcknowledged): void {
             $car = Car::query()
                 ->lockForUpdate()
                 ->find($validated['car_id']);
@@ -683,16 +912,16 @@ class BookingController extends Controller
                 ]);
             }
 
-            if ($validated['destination_type'] === 'Custom') {
+            if ($validated['destination_type'] === 'Other') {
                 $customRate = $validated['custom_rate'];
                 $rateType = $validated['rate_type'];
                 $baseRate = $rateType === 'Fixed'
-                    ? 0
+                    ? (float) $customRate
                     : (float) $customRate * ceil($totalHours / 12);
             } else {
                 $baseRate = $this->calculateBaseRate($car, $validated['destination_type'], $totalHours);
                 $customRate = null;
-                $rateType = null;
+                $rateType = 'Standard';
             }
 
             $booking = Booking::create([
@@ -704,6 +933,12 @@ class BookingController extends Controller
                 'custom_rate' => $customRate,
                 'rate_type' => $rateType,
                 'status' => 'Upcoming',
+                'destination' => $validated['destination_type'] === 'Other' ? $validated['destination'] : null,
+                'id_image_path' => $idImagePath,
+                'agreement_signed' => $agreementSigned,
+                'destination_acknowledged' => $destinationAcknowledged,
+                'signed_at' => $agreementSigned ? now() : null,
+                'signed_by' => $agreementSigned ? Auth::id() : null,
             ]);
 
             $this->recordBookingAudit(
@@ -729,29 +964,26 @@ class BookingController extends Controller
         }
     }
 
+    private function totalChargeInCents(Booking $booking): int
+    {
+        $baseRateCents = (int) round((float) $booking->base_rate * 100);
+        $lateFeeCents = $booking->is_waived
+            ? 0
+            : (int) round((float) ($booking->extra_charge_computed ?? 0) * 100);
+
+        return max(0, $baseRateCents + $lateFeeCents);
+    }
+
     private function calculateBaseRate(
         Car $car,
         string $destinationType,
         float $totalHours,
         string $errorField = 'destination_type',
     ): float {
-        if ($totalHours <= 24) {
-            $bracket = $totalHours <= 12 ? 'Under 12 Hours' : '12-24 Hours';
+        $bracket = $totalHours < 12 ? 'Under 12 Hours' : '12-24 Hours';
+        $bracketCount = max(1, (int) ceil($totalHours / 12));
 
-            return $this->configuredRate($car, $destinationType, $bracket, $errorField);
-        }
-
-        $fullDayBlocks = (int) floor($totalHours / 24);
-        $remainingHours = fmod($totalHours, 24);
-        $dayRate = $this->configuredRate($car, $destinationType, '12-24 Hours', $errorField);
-        $baseRate = $fullDayBlocks * $dayRate;
-
-        if ($remainingHours > 0) {
-            $remainderBracket = $remainingHours <= 12 ? 'Under 12 Hours' : '12-24 Hours';
-            $baseRate += $this->configuredRate($car, $destinationType, $remainderBracket, $errorField);
-        }
-
-        return $baseRate;
+        return $this->configuredRate($car, $destinationType, $bracket, $errorField) * $bracketCount;
     }
 
     private function configuredRate(Car $car, string $destinationType, string $bracket, string $errorField): float

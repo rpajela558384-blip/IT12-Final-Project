@@ -34,3 +34,28 @@
     <x-text-input id="seats" name="seats" type="number" min="1" max="18" class="mt-1 block w-full" :value="old('seats', $car->seats ?? '')" required />
     <x-input-error :messages="$errors->get('seats')" class="mt-2" />
 </div>
+
+<div>
+    <x-input-label for="fuel_type" :value="__('Fuel Type')" />
+    <select id="fuel_type" name="fuel_type" class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
+        <option value="">{{ __('Select fuel type') }}</option>
+        @foreach (['Gasoline', 'Diesel', 'Hybrid', 'Electric'] as $fuelType)
+            <option value="{{ $fuelType }}" @selected(old('fuel_type', $car->fuel_type ?? 'Gasoline') === $fuelType)>
+                {{ __($fuelType) }}
+            </option>
+        @endforeach
+    </select>
+    <x-input-error :messages="$errors->get('fuel_type')" class="mt-2" />
+</div>
+
+<div>
+    <x-input-label for="year" :value="__('Year')" />
+    <x-text-input id="year" name="year" type="number" min="1990" max="2030" class="mt-1 block w-full" :value="old('year', $car->year ?? '')" />
+    <x-input-error :messages="$errors->get('year')" class="mt-2" />
+</div>
+
+<div>
+    <x-input-label for="color" :value="__('Color')" />
+    <x-text-input id="color" name="color" type="text" maxlength="50" class="mt-1 block w-full" :value="old('color', $car->color ?? '')" />
+    <x-input-error :messages="$errors->get('color')" class="mt-2" />
+</div>

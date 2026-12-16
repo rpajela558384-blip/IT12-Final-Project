@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -14,25 +15,15 @@ class ReportController extends Controller
 {
     public function index(Request $request): View
     {
-        $validated = $request->validate([
-            'start_date' => ['nullable', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d'],
-        ]);
-        $startDate = Carbon::parse($validated['start_date'] ?? Carbon::now()->startOfMonth()->toDateString())->startOfDay();
-        $endDate = Carbon::parse($validated['end_date'] ?? Carbon::now()->endOfMonth()->toDateString())->endOfDay();
-
-        if ($endDate->lt($startDate)) {
-            throw ValidationException::withMessages([
-                'end_date' => __('The end date must be on or after the start date.'),
-            ]);
-        }
+        [$startDate, $endDate] = $this->validatedDateRange($request);
 
         return view('reports.index', $this->reportData($startDate, $endDate));
     }
 
     public function downloadPdf(Request $request): Response
     {
-        $data = $this->reportData();
+        [$startDate, $endDate] = $this->validatedDateRange($request);
+        $data = $this->reportData($startDate, $endDate);
         $data['pieChartImage'] = $request->input('pie_chart_image');
         $data['barChartImage'] = $request->input('bar_chart_image');
 
@@ -50,13 +41,13 @@ class ReportController extends Controller
         $finishedBookings = $bookingsInRange()
             ->where('status', 'Finished')
             ->with('car:id,make,model,plate_number')
+            ->withSum('payments as amount_paid', 'amount')
             ->get([
                 'id',
                 'car_id',
                 'start_datetime',
                 'end_datetime',
                 'base_rate',
-                'custom_rate',
                 'extra_charge_computed',
                 'is_waived',
             ]);
@@ -73,9 +64,23 @@ class ReportController extends Controller
 
         $totalBookings = $finishedBookings->count();
         $totalRevenue = round((float) $finishedBookings->sum(
-            static fn (Booking $booking): float => (float) ($booking->custom_rate ?? $booking->base_rate)
+            static fn (Booking $booking): float => (float) $booking->base_rate
                 + ($booking->is_waived ? 0 : (float) ($booking->extra_charge_computed ?? 0)),
         ), 2);
+        $totalCollectedCents = (int) round((float) Payment::query()
+            ->whereBetween('paid_at', [$startDate, $endDate])
+            ->sum('amount') * 100);
+        $totalCollected = $totalCollectedCents / 100;
+        $outstandingBalanceCents = (int) $finishedBookings->sum(static function (Booking $booking): int {
+            $chargeCents = (int) round((float) $booking->base_rate * 100)
+                + ($booking->is_waived
+                    ? 0
+                    : (int) round((float) ($booking->extra_charge_computed ?? 0) * 100));
+            $amountPaidCents = (int) round((float) ($booking->amount_paid ?? 0) * 100);
+
+            return max(0, $chargeCents - $amountPaidCents);
+        });
+        $outstandingBalance = $outstandingBalanceCents / 100;
         $averageTripValue = $totalBookings === 0
             ? null
             : round($totalRevenue / $totalBookings, 2);
@@ -88,7 +93,7 @@ class ReportController extends Controller
             ->map(static function ($bookings) use ($durationInHours): object {
                 $totalTrips = $bookings->count();
                 $totalRevenue = (float) $bookings->sum(
-                    static fn (Booking $booking): float => (float) ($booking->custom_rate ?? $booking->base_rate)
+                    static fn (Booking $booking): float => (float) $booking->base_rate
                         + ($booking->is_waived ? 0 : (float) ($booking->extra_charge_computed ?? 0)),
                 );
                 $totalHoursRented = (float) $bookings->sum($durationInHours);
@@ -113,6 +118,8 @@ class ReportController extends Controller
             'averageDuration',
             'totalBookings',
             'totalRevenue',
+            'totalCollected',
+            'outstandingBalance',
             'averageTripValue',
             'bookingsByCar',
             'carPerformance',
@@ -120,5 +127,23 @@ class ReportController extends Controller
             'startDate',
             'endDate',
         );
+    }
+
+    private function validatedDateRange(Request $request): array
+    {
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $startDate = Carbon::parse($validated['start_date'] ?? Carbon::now()->startOfMonth()->toDateString())->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'] ?? Carbon::now()->endOfMonth()->toDateString())->endOfDay();
+
+        if ($endDate->lt($startDate)) {
+            throw ValidationException::withMessages([
+                'end_date' => __('The end date must be on or after the start date.'),
+            ]);
+        }
+
+        return [$startDate, $endDate];
     }
 }

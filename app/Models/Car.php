@@ -16,6 +16,9 @@ class Car extends Model
         'status',
         'unavailable_reason',
         'is_disabled',
+        'fuel_type',
+        'year',
+        'color',
     ];
 
     public function bookings(): HasMany

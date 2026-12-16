@@ -66,6 +66,22 @@
                 <th>{{ __('Total Bookings') }}</th>
                 <td>{{ number_format($totalBookings) }}</td>
             </tr>
+            <tr>
+                <th>{{ __('Report Period') }}</th>
+                <td>{{ $startDate->format('M j, Y') }} – {{ $endDate->format('M j, Y') }}</td>
+            </tr>
+            <tr>
+                <th>{{ __('Total Revenue') }}</th>
+                <td>PHP {{ number_format($totalRevenue, 2) }}</td>
+            </tr>
+            <tr>
+                <th>{{ __('Total Collected') }}</th>
+                <td>PHP {{ number_format($totalCollected, 2) }}</td>
+            </tr>
+            <tr>
+                <th>{{ __('Outstanding Balance') }}</th>
+                <td>PHP {{ number_format($outstandingBalance, 2) }}</td>
+            </tr>
         </tbody>
     </table>
 

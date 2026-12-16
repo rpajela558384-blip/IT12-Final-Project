@@ -26,12 +26,14 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
     Route::get('/bookings/{booking}/pdf', [BookingController::class, 'downloadPdf'])->name('bookings.pdf');
+    Route::get('/bookings/quote', [BookingController::class, 'quote'])->name('bookings.quote');
     Route::resource('bookings', BookingController::class)->only(['index', 'show', 'create', 'store', 'edit', 'update']);
     Route::post('/bookings/{booking}/start', [BookingController::class, 'start'])->name('bookings.start');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
     Route::post('/bookings/{booking}/extend', [BookingController::class, 'extend'])->name('bookings.extend');
     Route::post('/bookings/{booking}/finish', [BookingController::class, 'finish'])->name('bookings.finish');
     Route::post('/bookings/{booking}/waive', [BookingController::class, 'waive'])->name('bookings.waive');
+    Route::post('/bookings/{booking}/payments', [BookingController::class, 'storePayment'])->name('payments.store');
 
     Route::get('/cars', [CarController::class, 'index'])->name('cars.index');
     Route::patch('/cars/{car}/status', [CarController::class, 'updateStatus'])->name('cars.update-status');

@@ -207,6 +207,9 @@ class CarController extends Controller
             'plate_number' => ['required', 'string', 'max:255', 'unique:cars,plate_number'],
             'transmission' => ['required', 'in:Automatic,Manual'],
             'seats' => ['required', 'integer', 'min:1', 'max:18'],
+            'fuel_type' => ['required', 'in:Gasoline,Diesel,Hybrid,Electric'],
+            'year' => ['nullable', 'integer', 'between:1990,2030'],
+            'color' => ['nullable', 'string', 'max:50'],
         ]);
 
         DB::transaction(function () use ($validated): void {
@@ -275,6 +278,9 @@ class CarController extends Controller
             'plate_number' => ['required', 'string', 'max:255', 'unique:cars,plate_number,'.$car->id],
             'transmission' => ['required', 'in:Automatic,Manual'],
             'seats' => ['required', 'integer', 'min:1'],
+            'fuel_type' => ['required', 'in:Gasoline,Diesel,Hybrid,Electric'],
+            'year' => ['nullable', 'integer', 'between:1990,2030'],
+            'color' => ['nullable', 'string', 'max:50'],
             'status' => ['required', Rule::in(['Available', 'Unavailable'])],
             'unavailable_reason' => [
                 'nullable',
@@ -323,6 +329,9 @@ class CarController extends Controller
                 'plate_number' => 'plate number',
                 'transmission' => 'transmission',
                 'seats' => 'number of seats',
+                'fuel_type' => 'fuel type',
+                'year' => 'year',
+                'color' => 'color',
                 'status' => 'status',
                 'unavailable_reason' => 'unavailability reason',
             ];

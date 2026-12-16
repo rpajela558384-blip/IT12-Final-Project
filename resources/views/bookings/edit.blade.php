@@ -30,14 +30,19 @@
                 <form
                     method="POST"
                     action="{{ route('bookings.update', $booking) }}"
+                    enctype="multipart/form-data"
+                    data-booking-quote
+                    data-quote-url="{{ route('bookings.quote') }}"
                     class="space-y-6 [&_label]:text-neutral-700 dark:[&_label]:text-neutral-300 [&_input]:!border-neutral-300 [&_input]:!bg-white [&_input]:!text-neutral-800 [&_select]:!border-neutral-300 [&_select]:!bg-white [&_select]:!text-neutral-800 [&_input:focus]:!border-emerald-600 [&_input:focus]:!ring-emerald-600 [&_select:focus]:!border-emerald-600 [&_select:focus]:!ring-emerald-600 dark:[&_input]:!border-neutral-700 dark:[&_input]:!bg-neutral-800 dark:[&_input]:!text-neutral-100 dark:[&_select]:!border-neutral-700 dark:[&_select]:!bg-neutral-800 dark:[&_select]:!text-neutral-100"
                     x-data="{
                         rentalType: @js(old('rental_type', $booking->rental_type)),
                         destinationType: @js(old('destination_type', $booking->destination_type)),
-                        rateType: @js(old('rate_type', $booking->rate_type ?? 'Fixed')),
+                        rateType: @js(old('rate_type', $booking->rate_type ?? ($booking->destination_type === 'Other' ? 'Fixed' : 'Standard'))),
                         selectedCarId: @js((string) old('car_id', $booking->car_id)),
-                        previousCarStatus: @js(old('previous_car_status', $booking->car->status))
+                        previousCarStatus: @js(old('previous_car_status', $booking->car->status)),
+                        carDetails: @js($cars->mapWithKeys(fn ($car) => [(string) $car->id => ['seats' => $car->seats, 'transmission' => $car->transmission, 'fuel_type' => $car->fuel_type, 'year' => $car->year, 'color' => $car->color, 'plate_number' => $car->plate_number]])->all())
                     }"
+                    x-effect="if (destinationType === 'Other') { if (rateType === 'Standard') rateType = 'Fixed' } else { rateType = 'Standard' }"
                 >
                     @csrf
                     @method('PUT')
@@ -52,6 +57,17 @@
                             @endforeach
                         </select>
                         <x-input-error :messages="$errors->get('car_id')" class="mt-2" />
+                    </div>
+
+                    <div x-show="selectedCarId" style="display: none;" class="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-300">
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                            <p><span class="font-medium">{{ __('Seats') }}:</span> <span x-text="carDetails[selectedCarId]?.seats ?? '-'"></span></p>
+                            <p><span class="font-medium">{{ __('Transmission') }}:</span> <span x-text="carDetails[selectedCarId]?.transmission ?? '-'"></span></p>
+                            <p><span class="font-medium">{{ __('Fuel Type') }}:</span> <span x-text="carDetails[selectedCarId]?.fuel_type ?? '-'"></span></p>
+                            <p><span class="font-medium">{{ __('Year') }}:</span> <span x-text="carDetails[selectedCarId]?.year ?? '-'"></span></p>
+                            <p><span class="font-medium">{{ __('Color') }}:</span> <span x-text="carDetails[selectedCarId]?.color ?? '-'"></span></p>
+                            <p><span class="font-medium">{{ __('Plate Number') }}:</span> <span x-text="carDetails[selectedCarId]?.plate_number ?? '-'"></span></p>
+                        </div>
                     </div>
 
                     <div
@@ -105,46 +121,54 @@
                         </div>
                         <div>
                             <x-input-label for="customer_contact" :value="__('Contact')" />
-                            <x-text-input id="customer_contact" name="customer_contact" type="text" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('customer_contact', $booking->customer_contact)" required />
+                            <x-text-input id="customer_contact" name="customer_contact" type="tel" placeholder="09XXXXXXXXX" maxlength="11" pattern="09[0-9]{9}" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('customer_contact', $booking->customer_contact)" required />
                             <x-input-error :messages="$errors->get('customer_contact')" class="mt-2" />
                         </div>
                     </div>
 
                     <div>
-                        <x-input-label for="destination" :value="__('Destination')" />
-                        <x-text-input id="destination" name="destination" type="text" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('destination', $booking->destination)" />
-                        <x-input-error :messages="$errors->get('destination')" class="mt-2" />
-                    </div>
-
-                    <div>
                         <x-input-label for="destination_type" :value="__('Destination Type')" />
                         <select id="destination_type" name="destination_type" x-model="destinationType" required class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
-                            @foreach (['Within Davao', 'Outside Davao', 'Custom'] as $type)
-                                <option value="{{ $type }}">{{ __($type) }}</option>
+                            @foreach (['Within Davao', 'Outside Davao', 'Other'] as $type)
+                                <option value="{{ $type }}" @selected(old('destination_type', $booking->destination_type) === $type)>{{ __($type) }}</option>
                             @endforeach
                         </select>
                         <x-input-error :messages="$errors->get('destination_type')" class="mt-2" />
                     </div>
 
-                    <div x-show="destinationType === 'Custom'" style="display: none;">
+                    <div x-show="destinationType === 'Other'" style="display: none;">
+                        <x-input-label for="destination" :value="__('Destination')" />
+                        <x-text-input id="destination" name="destination" type="text" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('destination', $booking->destination)" x-bind:required="destinationType === 'Other'" x-bind:disabled="destinationType !== 'Other'" />
+                        <x-input-error :messages="$errors->get('destination')" class="mt-2" />
+                    </div>
+
+                    <div>
                         <x-input-label for="rate_type" :value="__('Rate Type')" />
-                        <select id="rate_type" name="rate_type" x-model="rateType" x-bind:required="destinationType === 'Custom'" x-bind:disabled="destinationType !== 'Custom'" class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
-                            <option value="">{{ __('Select rate type') }}</option>
+                        <input type="hidden" name="rate_type" value="Standard" x-bind:disabled="destinationType === 'Other'">
+                        <select id="rate_type" name="rate_type" x-model="rateType" x-bind:disabled="destinationType !== 'Other'" required class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+                            <option value="Standard" x-bind:disabled="destinationType === 'Other'">{{ __('Standard') }}</option>
                             <option value="Fixed">{{ __('Fixed') }}</option>
                             <option value="Bracketed">{{ __('Bracketed') }}</option>
                         </select>
                         <x-input-error :messages="$errors->get('rate_type')" class="mt-2" />
                     </div>
 
-                    <div x-show="destinationType === 'Custom' && (rateType === 'Fixed' || rateType === 'Bracketed')" style="display: none;">
+                    <div x-show="destinationType === 'Other' && (rateType === 'Fixed' || rateType === 'Bracketed')" style="display: none;">
                         <label for="custom_rate" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
                             <span x-show="rateType === 'Fixed'">{{ __('Fixed Custom Rate (PHP)') }}</span>
                             <span x-show="rateType === 'Bracketed'">{{ __('Custom Rate per 12-Hour Bracket (PHP)') }}</span>
                         </label>
-                        <x-text-input id="custom_rate" name="custom_rate" type="number" min="0" max="999999.99" step="0.01" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('custom_rate', $booking->custom_rate)" x-bind:required="destinationType === 'Custom' && (rateType === 'Fixed' || rateType === 'Bracketed')" x-bind:disabled="destinationType !== 'Custom' || (rateType !== 'Fixed' && rateType !== 'Bracketed')" />
+                        <x-text-input id="custom_rate" name="custom_rate" type="number" min="0" max="999999.99" step="0.01" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('custom_rate', $booking->custom_rate)" x-bind:required="destinationType === 'Other' && (rateType === 'Fixed' || rateType === 'Bracketed')" x-bind:disabled="destinationType !== 'Other' || (rateType !== 'Fixed' && rateType !== 'Bracketed')" />
                         <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{{ __('Rates apply per 12-hour block (e.g., 14 hours = 2 blocks).') }}</p>
                         <x-input-error :messages="$errors->get('custom_rate')" class="mt-2" />
                     </div>
+
+                    <section id="booking-quote-preview" aria-live="polite" class="rounded-xl border border-emerald-900/10 bg-neutral-50 p-5 dark:border-neutral-800 dark:bg-neutral-800/60">
+                        <h3 class="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{{ __('Total Charge Preview') }}</h3>
+                        <p id="quote-total" class="mt-2 text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-100">—</p>
+                        <p id="quote-breakdown" class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">—</p>
+                        <p id="quote-message" class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{{ __('Select a car and dates') }}</p>
+                    </section>
 
                     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                         <div>
@@ -157,6 +181,12 @@
                             <x-text-input id="end_datetime" name="end_datetime" type="datetime-local" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('end_datetime', \Carbon\Carbon::parse($booking->end_datetime)->format('Y-m-d\TH:i'))" required />
                             <x-input-error :messages="$errors->get('end_datetime')" class="mt-2" />
                         </div>
+                    </div>
+
+                    <div>
+                        <x-input-label for="start_mileage" :value="__('Starting Mileage (km)')" />
+                        <x-text-input id="start_mileage" name="start_mileage" type="number" min="0" step="1" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('start_mileage', $booking->start_mileage)" />
+                        <x-input-error :messages="$errors->get('start_mileage')" class="mt-2" />
                     </div>
 
                     <div>
@@ -174,6 +204,48 @@
                         <x-input-error :messages="$errors->get('driver_name')" class="mt-2" />
                     </div>
 
+                    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                        <div>
+                            <x-input-label for="id_type" :value="__('ID Type')" />
+                            <select id="id_type" name="id_type" class="mt-1 block w-full rounded-md border-neutral-300 shadow-sm focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" required>
+                                <option value="">{{ __('Select ID type') }}</option>
+                                @foreach (['Driver License', 'Passport', 'UMID', 'PhilHealth', 'Postal', 'Voter', 'PRC', 'Other'] as $idType)
+                                    <option value="{{ $idType }}" @selected(old('id_type', $booking->id_type) === $idType)>{{ __($idType) }}</option>
+                                @endforeach
+                            </select>
+                            <x-input-error :messages="$errors->get('id_type')" class="mt-2" />
+                        </div>
+                        <div>
+                            <x-input-label for="id_number" :value="__('ID Number')" />
+                            <x-text-input id="id_number" name="id_number" type="text" maxlength="100" class="mt-1 block w-full border-neutral-300 focus:border-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" :value="old('id_number', $booking->id_number)" required />
+                            <x-input-error :messages="$errors->get('id_number')" class="mt-2" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <x-input-label for="id_image" :value="__('ID Photo')" />
+                        @if ($booking->id_image_path)
+                            <a href="{{ asset('storage/'.$booking->id_image_path) }}" target="_blank" class="mt-1 inline-block text-sm font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-300">
+                                {{ __('View current ID photo') }}
+                            </a>
+                        @endif
+                        <input id="id_image" name="id_image" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="mt-2 block w-full rounded-md border border-neutral-300 text-sm text-neutral-700 file:mr-4 file:border-0 file:bg-neutral-100 file:px-4 file:py-2 file:text-neutral-700 hover:file:bg-neutral-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:file:bg-neutral-700 dark:file:text-neutral-100" />
+                        <x-input-error :messages="$errors->get('id_image')" class="mt-2" />
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="flex items-start gap-3 text-sm text-neutral-700 dark:text-neutral-300">
+                            <input type="hidden" name="agreement_signed" value="0">
+                            <input type="checkbox" name="agreement_signed" value="1" @checked(old('agreement_signed', $booking->agreement_signed)) class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer appearance-auto rounded border-neutral-300 !bg-white text-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:!bg-neutral-800">
+                            <span>{{ __('Signed rental agreement (paper form)') }}</span>
+                        </label>
+                        <label class="flex items-start gap-3 text-sm text-neutral-700 dark:text-neutral-300">
+                            <input type="hidden" name="destination_acknowledged" value="0">
+                            <input type="checkbox" name="destination_acknowledged" value="1" @checked(old('destination_acknowledged', $booking->destination_acknowledged)) class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer appearance-auto rounded border-neutral-300 !bg-white text-emerald-600 focus:ring-emerald-600 dark:border-neutral-700 dark:!bg-neutral-800">
+                            <span>{{ __('Customer acknowledged declared destination') }}</span>
+                        </label>
+                    </div>
+
                     <div class="flex items-center justify-end gap-3">
                         <a href="{{ route('bookings.show', $booking) }}" class="rounded-md border border-neutral-300 bg-white px-4 py-2 font-semibold text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800">
                             {{ __('Cancel') }}
@@ -183,6 +255,86 @@
                         </button>
                     </div>
                 </form>
+                <script>
+                    (() => {
+                        const form = document.querySelector('[data-booking-quote]');
+                        if (!form) return;
+
+                        const car = form.querySelector('#car_id');
+                        const start = form.querySelector('#start_datetime');
+                        const end = form.querySelector('#end_datetime');
+                        const destination = form.querySelector('#destination_type');
+                        const rateType = form.querySelector('#rate_type');
+                        const customRate = form.querySelector('#custom_rate');
+                        const total = form.querySelector('#quote-total');
+                        const breakdown = form.querySelector('#quote-breakdown');
+                        const message = form.querySelector('#quote-message');
+                        let timer;
+                        let requestId = 0;
+
+                        async function updateQuote(currentRequestId) {
+                            if (!car.value || !start.value || !end.value || !destination.value) {
+                                total.textContent = '—';
+                                breakdown.textContent = '—';
+                                message.textContent = 'Select a car and dates';
+                                return;
+                            }
+                            if (destination.value === 'Other' && (!rateType.value || customRate.value.trim() === '')) {
+                                total.textContent = '—';
+                                breakdown.textContent = '—';
+                                message.textContent = 'Enter a custom rate to preview.';
+                                return;
+                            }
+
+                            const params = new URLSearchParams({
+                                car_id: car.value,
+                                start_datetime: start.value,
+                                end_datetime: end.value,
+                                destination_type: destination.value,
+                                rate_type: rateType.value,
+                            });
+                            if (destination.value === 'Other') params.set('custom_rate', customRate.value);
+
+                            total.textContent = '—';
+                            breakdown.textContent = '—';
+                            message.textContent = 'Calculating quote…';
+
+                            try {
+                                const response = await fetch(`${form.dataset.quoteUrl}?${params.toString()}`, {
+                                    headers: { Accept: 'application/json' },
+                                });
+                                const data = await response.json();
+                                if (currentRequestId !== requestId) return;
+                                if (!response.ok) {
+                                    message.textContent = Object.values(data.errors || {}).flat()[0] || data.message || 'Unable to calculate the quote.';
+                                    return;
+                                }
+
+                                total.textContent = `₱${Number(data.total).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                                breakdown.textContent = data.breakdown || '—';
+                                message.textContent = data.message || '';
+                            } catch {
+                                if (currentRequestId === requestId) {
+                                    message.textContent = 'Unable to load quote. Please try again.';
+                                }
+                            }
+                        }
+
+                        function scheduleQuote() {
+                            requestId += 1;
+                            const currentRequestId = requestId;
+                            clearTimeout(timer);
+                            timer = setTimeout(() => updateQuote(currentRequestId), 300);
+                        }
+
+                        [car, start, end, destination, rateType, customRate].forEach((input) => {
+                            if (!input) return;
+                            input.addEventListener('input', scheduleQuote);
+                            input.addEventListener('change', scheduleQuote);
+                        });
+                        scheduleQuote();
+                    })();
+                </script>
             </div>
         </div>
     </div>

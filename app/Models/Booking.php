@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Booking extends Model
 {
@@ -18,6 +19,7 @@ class Booking extends Model
         'rate_type',
         'start_datetime',
         'end_datetime',
+        'start_mileage',
         'rental_type',
         'driver_name',
         'status',
@@ -26,6 +28,21 @@ class Booking extends Model
         'extra_charge_computed',
         'is_waived',
         'actual_return_datetime',
+        'id_type',
+        'id_number',
+        'id_image_path',
+        'agreement_signed',
+        'signed_at',
+        'signed_by',
+        'destination_acknowledged',
+        'return_mileage',
+        'return_condition',
+    ];
+
+    protected $casts = [
+        'agreement_signed' => 'boolean',
+        'destination_acknowledged' => 'boolean',
+        'signed_at' => 'datetime',
     ];
 
     public static function updateStatuses(): void
@@ -68,5 +85,15 @@ class Booking extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function signer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'signed_by');
     }
 }
